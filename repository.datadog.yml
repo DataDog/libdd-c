@@ -1,0 +1,6 @@
+---
+schema-version: v1
+kind: mergequeue
+merge_method: squash
+workflow_type: noqueue
+gitlab_check_enable: true
