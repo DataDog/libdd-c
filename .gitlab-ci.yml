@@ -1,9 +1,7 @@
 # Unless explicitly stated otherwise all files in this repository are licensed under the Apache License, Version 2.0.
 # This product includes software developed at Datadog (https://www.datadoghq.com/). Copyright 2026-Present Datadog, Inc.
 
-ci-smoke-test:
-  image: registry.ddbuild.io/images/mirror/ubuntu:24.04
-  tags: ["arch:amd64"]
+default:
   retry:
     max: 1
     when:
@@ -12,5 +10,15 @@ ci-smoke-test:
       - runner_system_failure
       - scheduler_failure
       - api_failure
+
+ci-smoke-test:
+  image: registry.ddbuild.io/images/mirror/ubuntu:24.04
+  tags: ["arch:amd64"]
   script:
     - echo "CI is configured."
+
+windows-smoke-test:
+  tags: ["windows-v2:2022"]
+  script:
+    - Write-Output "Windows CI is configured."
+    - $PSVersionTable.PSVersion.ToString()
