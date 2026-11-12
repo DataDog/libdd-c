@@ -11,9 +11,9 @@ and allocation or performance impact.
 
 ## Formatting and static analysis
 
-Use clang-format and clang-tidy **20.1.8**, matching
-[dd-sdk-cpp](https://github.com/DataDog/dd-sdk-cpp/tree/develop). The configuration
-files in this repository define the formatting and analysis rules.
+Use the LLVM version defined by `LLVM_VERSION` in [.gitlab-ci.yml](.gitlab-ci.yml).
+The formatting style follows [dd-sdk-cpp](https://github.com/DataDog/dd-sdk-cpp/tree/develop).
+The configuration files in this repository define the formatting and analysis rules.
 
 Format changed C sources and headers:
 
@@ -27,8 +27,13 @@ Check formatting without modifying files:
 clang-format --dry-run --Werror path/to/file.c path/to/file.h
 ```
 
-Once a build provides `compile_commands.json`, run clang-tidy with that build's
-compiler flags:
+GitLab builds and signs the toolchain image from [ci/Dockerfile](ci/Dockerfile)
+before running the formatting check. The image includes Clang, clang-format,
+clang-tidy, LLVM tools, and the sanitizer runtime. Image building and checks use
+the same GitLab pipeline.
+
+CI validates the clang-tidy configuration. Once a build provides
+`compile_commands.json`, run analysis with that build's compiler flags:
 
 ```sh
 clang-tidy -p path/to/build path/to/file.c

@@ -1,6 +1,14 @@
 # Unless explicitly stated otherwise all files in this repository are licensed under the Apache License, Version 2.0.
 # This product includes software developed at Datadog (https://www.datadoghq.com/). Copyright 2026-Present Datadog, Inc.
 
+stages:
+  - build-image
+  - test
+
+variables:
+  LLVM_VERSION: "20.1.8"
+  CI_IMAGE: "registry.ddbuild.io/ci/libdd-c:llvm-${LLVM_VERSION}-${CI_PIPELINE_ID}"
+
 default:
   retry:
     max: 1
@@ -11,11 +19,31 @@ default:
       - scheduler_failure
       - api_failure
 
-ci-smoke-test:
-  image: registry.ddbuild.io/images/mirror/ubuntu:24.04
+build-ci-image:
+  stage: build-image
+  image: registry.ddbuild.io/images/docker:29.4.0-noble
+  tags: ["arch:amd64"]
+  variables:
+    CI_ENABLE_CONTAINER_IMAGE_BUILDS: "true"
+  id_tokens:
+    DDSIGN_ID_TOKEN:
+      aud: image-integrity
+  script:
+    - >-
+      docker buildx build --platform linux/amd64
+      --build-arg "LLVM_VERSION=${LLVM_VERSION}"
+      --tag "${CI_IMAGE}" --label target=build
+      --metadata-file /tmp/buildx-metadata.json --push ci
+    - ddsign sign "${CI_IMAGE}" --docker-metadata-file /tmp/buildx-metadata.json
+
+check-format:
+  image: ${CI_IMAGE}
   tags: ["arch:amd64"]
   script:
-    - echo "CI is configured."
+    - clang-format --version
+    - clang-format --dump-config --assume-filename=check.c > /dev/null
+    - clang-tidy --verify-config
+    - git -c safe.directory="${CI_PROJECT_DIR}" ls-files -z -- '*.c' '*.h' | xargs -0 -r clang-format --dry-run --Werror
 
 windows-smoke-test:
   tags: ["windows-v2:2022"]
