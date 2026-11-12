@@ -9,6 +9,31 @@ This product includes software developed at Datadog (https://www.datadoghq.com/)
 Explain how you validated the change. Highlight API/ABI changes, new dependencies,
 and allocation or performance impact.
 
+## Formatting and static analysis
+
+Use clang-format and clang-tidy **20.1.8**, matching
+[dd-sdk-cpp](https://github.com/DataDog/dd-sdk-cpp/tree/develop). The configuration
+files in this repository define the formatting and analysis rules.
+
+Format changed C sources and headers:
+
+```sh
+clang-format -i path/to/file.c path/to/file.h
+```
+
+Check formatting without modifying files:
+
+```sh
+clang-format --dry-run --Werror path/to/file.c path/to/file.h
+```
+
+Once a build provides `compile_commands.json`, run clang-tidy with that build's
+compiler flags:
+
+```sh
+clang-tidy -p path/to/build path/to/file.c
+```
+
 ## Portability
 
 When adding or changing code, consider the environments SDKs may target:

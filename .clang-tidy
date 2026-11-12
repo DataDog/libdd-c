@@ -1,0 +1,26 @@
+# Unless explicitly stated otherwise all files in this repository are licensed under the Apache License, Version 2.0.
+# This product includes software developed at Datadog (https://www.datadoghq.com/). Copyright 2026-Present Datadog, Inc.
+
+# Adapted from DataDog/dd-sdk-cpp without C++ core-guidelines rules or a C-header exclusion.
+Checks: >
+  -*,
+  clang-diagnostic-*,
+  clang-analyzer-*,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  readability-*,
+  -readability-magic-numbers,
+  -readability-identifier-length,
+  -readability-implicit-bool-conversion,
+  -readability-simplify-boolean-expr,
+  -readability-uppercase-literal-suffix,
+  -readability-named-parameter,
+  performance-*,
+  portability-*,
+  concurrency-*,
+  google-*,
+  -google-readability-todo
+CheckOptions:
+  readability-function-cognitive-complexity.IgnoreMacros: true
+  readability-function-cognitive-complexity.Threshold: 35
+WarningsAsErrors: '*'
