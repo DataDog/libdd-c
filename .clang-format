@@ -1,0 +1,24 @@
+# Unless explicitly stated otherwise all files in this repository are licensed under the Apache License, Version 2.0.
+# This product includes software developed at Datadog (https://www.datadoghq.com/). Copyright 2026-Present Datadog, Inc.
+
+# Formatting style follows DataDog/dd-sdk-cpp's develop branch.
+BasedOnStyle: Google
+ColumnLimit: 88
+AlignAfterOpenBracket: BlockIndent
+BinPackArguments: false
+BinPackParameters: false
+SortIncludes: true
+IncludeBlocks: Regroup
+IncludeCategories:
+  - Regex: '^<.*\.h>'
+    Priority: 1
+  - Regex: '^<.*>'
+    Priority: 2
+  - Regex: '^"(date|client|nlohmann)/'
+    Priority: 3
+  - Regex: '^"datadog/(c|cpp|impl)/'
+    Priority: 5
+  - Regex: '^"datadog(/|\.)'
+    Priority: 4
+  - Regex: '^".*"'
+    Priority: 6

@@ -9,6 +9,14 @@ This product includes software developed at Datadog (https://www.datadoghq.com/)
 Explain how you validated the change. Highlight API/ABI changes, new dependencies,
 and allocation or performance impact.
 
+## Formatting and static analysis
+
+Run the checks with the pinned toolchain image (requires Docker):
+
+```sh
+./ci/check-format.sh
+```
+
 ## Portability
 
 When adding or changing code, consider the environments SDKs may target:

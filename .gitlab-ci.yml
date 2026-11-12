@@ -1,6 +1,14 @@
 # Unless explicitly stated otherwise all files in this repository are licensed under the Apache License, Version 2.0.
 # This product includes software developed at Datadog (https://www.datadoghq.com/). Copyright 2026-Present Datadog, Inc.
 
+stages:
+  - build-image
+  - test
+
+variables:
+  LLVM_VERSION: "20.1.8"
+  CI_IMAGE: "registry.ddbuild.io/ci/libdd-c@sha256:8447056f534d3ee2f1f5fd4296958710e59ae14bc5e5b072a740076dec951541"
+
 default:
   retry:
     max: 1
@@ -11,13 +19,40 @@ default:
       - scheduler_failure
       - api_failure
 
-ci-smoke-test:
-  image: registry.ddbuild.io/images/mirror/ubuntu:24.04
+build-ci-image:
+  stage: build-image
+  image: registry.ddbuild.io/images/docker:29.4.0-noble
+  tags: ["arch:amd64"]
+  variables:
+    CI_ENABLE_CONTAINER_IMAGE_BUILDS: "true"
+    BUILD_IMAGE: "registry.ddbuild.io/ci/libdd-c:llvm-${LLVM_VERSION}-${CI_PIPELINE_ID}"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
+        - ci/Dockerfile
+    - when: manual
+      allow_failure: true
+  id_tokens:
+    DDSIGN_ID_TOKEN:
+      aud: image-integrity
+  script:
+    - >-
+      docker buildx build --platform linux/amd64
+      --build-arg "LLVM_VERSION=${LLVM_VERSION}"
+      --tag "${BUILD_IMAGE}" --label target=build
+      --metadata-file /tmp/buildx-metadata.json --push ci
+    - ddsign sign "${BUILD_IMAGE}" --docker-metadata-file /tmp/buildx-metadata.json
+    - docker buildx imagetools inspect "${BUILD_IMAGE}"
+
+check-format:
+  image: ${CI_IMAGE}
+  needs: []
   tags: ["arch:amd64"]
   script:
-    - echo "CI is configured."
+    - bash ci/check-format.sh --native
 
 windows-smoke-test:
+  needs: []
   tags: ["windows-v2:2022"]
   script:
     - Write-Output "Windows CI is configured."

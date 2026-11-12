@@ -1,0 +1,35 @@
+# Unless explicitly stated otherwise all files in this repository are licensed under the Apache License, Version 2.0.
+# This product includes software developed at Datadog (https://www.datadoghq.com/). Copyright 2026-Present Datadog, Inc.
+
+FROM registry.ddbuild.io/images/base/gbi-ubuntu_2404:release
+
+USER root
+ARG LLVM_VERSION
+
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        build-essential ca-certificates cmake curl git gnupg ninja-build \
+    && curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key \
+        | gpg --dearmor -o /usr/share/keyrings/llvm.gpg \
+    && llvm_major="${LLVM_VERSION%%.*}" \
+    && echo "deb [signed-by=/usr/share/keyrings/llvm.gpg] https://apt.llvm.org/noble/ llvm-toolchain-noble-${llvm_major} main" \
+        > /etc/apt/sources.list.d/llvm.list \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends \
+        "clang-${llvm_major}=1:${LLVM_VERSION}*" \
+        "clang-format-${llvm_major}=1:${LLVM_VERSION}*" \
+        "clang-tidy-${llvm_major}=1:${LLVM_VERSION}*" \
+        "libclang-rt-${llvm_major}-dev=1:${LLVM_VERSION}*" \
+        "llvm-${llvm_major}=1:${LLVM_VERSION}*" \
+    && ln -s "/usr/lib/llvm-${llvm_major}" /opt/llvm \
+    && /opt/llvm/bin/clang --version | grep -F "clang version ${LLVM_VERSION}" \
+    && /opt/llvm/bin/clang-format --version | grep -F "clang-format version ${LLVM_VERSION}" \
+    && /opt/llvm/bin/clang-tidy --version | grep -F "LLVM version ${LLVM_VERSION}" \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV PATH="/opt/llvm/bin:${PATH}"
+ENV CC=clang CXX=clang++
+
+USER dog
