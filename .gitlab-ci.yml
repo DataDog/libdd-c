@@ -7,7 +7,7 @@ stages:
 
 variables:
   LLVM_VERSION: "20.1.8"
-  CI_IMAGE: "registry.ddbuild.io/ci/libdd-c:llvm-${LLVM_VERSION}-${CI_PIPELINE_ID}"
+  CI_IMAGE: "registry.ddbuild.io/ci/libdd-c@sha256:8447056f534d3ee2f1f5fd4296958710e59ae14bc5e5b072a740076dec951541"
 
 default:
   retry:
@@ -25,6 +25,13 @@ build-ci-image:
   tags: ["arch:amd64"]
   variables:
     CI_ENABLE_CONTAINER_IMAGE_BUILDS: "true"
+    BUILD_IMAGE: "registry.ddbuild.io/ci/libdd-c:llvm-${LLVM_VERSION}-${CI_PIPELINE_ID}"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
+        - ci/Dockerfile
+    - when: manual
+      allow_failure: true
   id_tokens:
     DDSIGN_ID_TOKEN:
       aud: image-integrity
@@ -32,20 +39,20 @@ build-ci-image:
     - >-
       docker buildx build --platform linux/amd64
       --build-arg "LLVM_VERSION=${LLVM_VERSION}"
-      --tag "${CI_IMAGE}" --label target=build
+      --tag "${BUILD_IMAGE}" --label target=build
       --metadata-file /tmp/buildx-metadata.json --push ci
-    - ddsign sign "${CI_IMAGE}" --docker-metadata-file /tmp/buildx-metadata.json
+    - ddsign sign "${BUILD_IMAGE}" --docker-metadata-file /tmp/buildx-metadata.json
+    - docker buildx imagetools inspect "${BUILD_IMAGE}"
 
 check-format:
   image: ${CI_IMAGE}
+  needs: []
   tags: ["arch:amd64"]
   script:
-    - clang-format --version
-    - clang-format --dump-config --assume-filename=check.c > /dev/null
-    - clang-tidy --verify-config
-    - git -c safe.directory="${CI_PROJECT_DIR}" ls-files -z -- '*.c' '*.h' | xargs -0 -r clang-format --dry-run --Werror
+    - bash ci/check-format.sh --native
 
 windows-smoke-test:
+  needs: []
   tags: ["windows-v2:2022"]
   script:
     - Write-Output "Windows CI is configured."
