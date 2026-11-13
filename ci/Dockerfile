@@ -10,7 +10,8 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        build-essential ca-certificates cmake curl git gnupg ninja-build \
+        build-essential ca-certificates cmake curl git gnupg libzstd-dev \
+        ninja-build pkg-config python3 \
     && curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key \
         | gpg --dearmor -o /usr/share/keyrings/llvm.gpg \
     && llvm_major="${LLVM_VERSION%%.*}" \
