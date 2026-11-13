@@ -1,0 +1,50 @@
+{
+  "source_commit": "86dd462ebad979855ac7119017a813fe9748f9ad",
+  "platform": "macOS-26.7.2-arm64-arm-64bit-Mach-O",
+  "machine": "arm64",
+  "python": "3.15.0",
+  "compiler": "Homebrew clang version 20.1.8\nTarget: arm64-apple-darwin25.6.0\nThread model: posix\nInstalledDir: /opt/homebrew/Cellar/llvm@20/20.1.8/bin\nConfiguration file: /opt/homebrew/etc/clang/arm64-apple-darwin25.cfg\n",
+  "configure": [
+    "cmake",
+    "-S",
+    "/private/tmp/libdd-c-comparison3/harness",
+    "-B",
+    "/private/tmp/libdd-c-comparison3/build",
+    "-DCMAKE_BUILD_TYPE=Release",
+    "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
+    "-DCMAKE_C_COMPILER=/opt/homebrew/opt/llvm@20/bin/clang",
+    "-DCMAKE_CXX_COMPILER=/opt/homebrew/opt/llvm@20/bin/clang++",
+    "-DCMAKE_AR=/usr/bin/ar",
+    "-DCMAKE_RANLIB=/usr/bin/ranlib"
+  ],
+  "samples": 100000,
+  "repetitions": 9,
+  "allocator": "malloc/free, requested sizes tracked by engine callbacks",
+  "process_isolation": "fresh process for each side/mode/repetition",
+  "ordering": "before/after alternated by repetition",
+  "environment_flags": {
+    "CFLAGS": null,
+    "CXXFLAGS": null,
+    "LDFLAGS": null
+  },
+  "destination_inputs_sha256": {
+    "CMakeLists.txt": "56c65df5d547a193085437e188d8b7ba06fca8618bae333c8c4d1fe52a03b3d8",
+    "examples/CMakeLists.txt": "1b97f89cebd1e58c925885f290e4a7fb91fcc7fce1ed564e66a238f7319de18c",
+    "examples/profile.c": "fd01bbcaffb1093bb6144ceb3d32dd3713930aaa1f620b0d289f89d6934ca25b",
+    "examples/profile.cpp": "0e222b4cd1b9c3923d6a4e64ac9d341b196712d995dfc15df55d1c8825c20239",
+    "include/ddc/profiling.h": "1aec131ef83fd882fad47b80a08fd417b783a5e1253f78dc1b7d571e8572525a",
+    "src/profile_aggregation.c": "245f1737f50c8c87c69c7e34665e1a09e135d7e3b27004c9c9689e2bd48c0e33",
+    "tests/bench.cpp": "2d01cc9e2005739298eb646d394a64a288e0b94137c29edb75397cb57bb124af",
+    "tests/test.c": "ce976fd634c9c56f5d59eb28f4ede8f4d24dd0d15dfdb06e2618ea72dd4cdafc",
+    "vendor/pb.h": "6a5f0c3d2b35c14bb9bf251f02f15ae62c20935c88ad5bb7e4aec52e69dff4c7",
+    "vendor/pb_common.c": "69c7cf5941071b38ab876550802d1b40c7684322cd9b78ce9c3bdfaefc35a847",
+    "vendor/pb_common.h": "6730efa2fb60aec82c19f09cd8610fc756fe900455b86253e91a37e43e9fe68c",
+    "vendor/pb_encode.c": "eec3615e74e661599977672dc85ece6d60e1447212f17c93c4e0273716465094",
+    "vendor/pb_encode.h": "767a44bbdeb5f277ddffa67c63c16362cf84e1cf8c90e6b9f136a34b16eb05a8",
+    "vendor/rapidhash.h": "ff9abfe295f1b565e8b3e6607b8690e068120f753a6ead95abb0777f544ae8ae",
+    "vendor/symbols.cmake": "f11c6620c72ad7dd1ddefe14b882aa2f358a55c96a8f0795a2dfdeade728ec2a",
+    "vendor/verstable.h": "f1db172f4755365af79b1f7ad261669846a8331d273619e39ae4eff50e53d762",
+    "vendor/zstd.c": "6414c34f1a1f59154aa6e8017ae0646932659047cf991c8e189bc2e154914c2c",
+    "vendor/zstd.h": "7a0131afe891650fe715b03e7bb10e85546c4586ed2c672fdc7d5719e5fba17b"
+  }
+}

@@ -1,0 +1,75 @@
+# Profiling extraction provenance
+
+First-party engine and tests: DataDog/dd-win-prof, exact commit
+`86dd462ebad979855ac7119017a813fe9748f9ad` (PR #94),
+`packages/profile-aggregation/{src,include,tests}`. Apache-2.0,
+Copyright 2026 Datadog, Inc. No code was taken from dd-win-prof main.
+The source checkout was clean and was not edited.
+
+## Intentional changes
+
+- Public header `ddc/profiling.h`, opaque `ddc_profile` and `ddc_profile_*`
+  symbols replace `profile_aggregation.h`, `pa_profile` and `pa_*`.
+- One length-aware constructor replaces the legacy and sized constructors.
+  The legacy `strlen` conversion is removed, not exposed as compatibility API.
+- Source-consumer CMake target, separate optional test/benchmark/example targets.
+  No root install rules or unrelated Windows targets. Component include paths
+  precede inherited parent paths so private headers cannot silently resolve to a
+  consumer's different Zstd/nanopb/hash-table versions.
+- Pinned formatting, braces, isolated declarations and explicit arithmetic
+  parentheses follow repository tooling. Two extracted transaction/field-order
+  functions retain local cognitive-complexity exceptions. The optional Annex K
+  API-name heuristic is disabled for portable C, not analyzer bounds/null checks.
+- Removed the experimental compression-timing hook. Collision injection is only
+  compiled into a separate test library. Allocator measurement uses public APIs.
+- Vendor symbol namespace changes from `ddpa_` to `ddc_profile_private_`, including
+  a private compile-definition map for MSVC-emitted rapidhash inline helpers.
+- Focused tests are ported, with extra seven-column/order/reset and accepted
+  partial-sink-output/retry checks. New C/C++ examples and C++ measurement driver.
+
+Aggregation, retention thresholds, workspace sizing, compression settings,
+streaming buffers and protobuf wire-field order are unchanged. No memory-policy
+or compression optimization is included.
+
+## Private third-party code
+
+All production vendor files were copied from that dd-win-prof commit. Its upstream
+pin is DataDog/dd-trace-rb `a86f6905b5b420177228cd7f7852636c22e0e6cd`,
+`ext/datadog_profiling_native_extension/miteruby/`:
+
+| Files under `profiling/` | Upstream path/version | License |
+| --- | --- | --- |
+| `vendor/verstable.h` | `hashtable/verstable.h`, 2.2.1 | MIT |
+| `vendor/rapidhash.h` | `hashtable/rapidhash.h`, V3 | MIT |
+| `vendor/pb{,_common,_encode}.{h,c}` (existing files) | `pprof/`, nanopb 0.4.9.2 | zlib |
+| `vendor/zstd.c` | `pprof/zstd.c`, Zstd 1.5.7 amalgamation | BSD-3-Clause |
+| `vendor/zstd.h` | embedded zstd_errors.h/zstd.h sections from that amalgamation | BSD-3-Clause |
+| `schema/profile.proto` | dd-win-prof `src/integration-tests/profile.proto`, Google pprof | Apache-2.0 |
+
+Inherited modifications: nanopb callback streaming is enabled, dynamic allocation
+is disabled; the Zstd amalgamation restricts compression strategies to level 1,
+excludes threading/assembly, and supports static-workspace streaming. External
+nanopb/Zstd symbols are mechanically prefixed; embedded component notices remain.
+There is no vendor decoder, Ruby runtime/GC code, iOS source or Rust binary.
+`vendor/symbols.cmake` maps original names privately, including helpers that may
+be emitted by MSVC. Public includes do not expose these headers.
+
+`licenses/` retains all seven source notices, including dd-trace-rb's license and
+NOTICE, Zstd's BSD license taken upstream from `tools/zstd-update/LICENSE`, nanopb,
+Verstable, rapidhash and pprof. Root `LICENSE-3rdparty.csv` inventories these.
+Source consumers distributing binaries must retain applicable notices; no install
+or packaging rules are imposed by this feature.
+
+## Test-only dependencies
+
+Independent decoder: system libzstd >= 1.5.7, otherwise upstream Zstd 1.5.7:
+`https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz`,
+SHA256 `eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3`.
+The fetched directory is excluded from install artifacts. Only explicit test
+configuration fetches or links it. Correctness tests use a separately implemented
+protobuf wire decoder. Optional generated-schema validation uses Python protobuf,
+grpcio-tools and zstandard, outside production builds.
+
+Historical Rust baseline, HTTP exporter, reports, SDK adapters and Windows
+scaffolding were not copied. Measurements in this repository are new paired C
+extraction measurements, not historical Rust/v47 conclusions.

@@ -2,3 +2,7 @@ Datadog libdd-c
 Copyright 2026-Present Datadog, Inc.
 
 This product includes software developed at Datadog (https://www.datadoghq.com/).
+
+The profiling feature includes third-party code. Its license texts and upstream
+notices are retained under profiling/licenses; provenance is documented in
+profiling/docs/provenance.md and LICENSE-3rdparty.csv.

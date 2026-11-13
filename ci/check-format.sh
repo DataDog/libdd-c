@@ -21,5 +21,5 @@ test "$(clang -dumpversion)" = "${llvm_version:?LLVM_VERSION is missing}"
 clang-format --version
 clang-format --dump-config --assume-filename=check.c > /dev/null
 clang-tidy --verify-config
-git -c safe.directory="$PWD" ls-files -z -- '*.c' '*.h' \
+git -c safe.directory="$PWD" ls-files -z -- '*.c' '*.h' '*.cpp' '*.hpp' \
   | xargs -0 -r clang-format --dry-run --Werror

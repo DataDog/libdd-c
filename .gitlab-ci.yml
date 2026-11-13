@@ -51,6 +51,39 @@ check-format:
   script:
     - bash ci/check-format.sh --native
 
+profiling-test:
+  image: ${CI_IMAGE}
+  needs: []
+  tags: ["arch:amd64"]
+  parallel:
+    matrix:
+      - PROFILING_SANITIZERS: ["OFF", "ON"]
+  script:
+    - >-
+      if [ "$PROFILING_SANITIZERS" = "ON" ]; then
+        export CFLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer';
+        export CXXFLAGS="$CFLAGS";
+      fi
+    - >-
+      cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+      -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+      -DDDC_PROFILING_BUILD_TESTS=ON -DDDC_PROFILING_BUILD_EXAMPLES=ON
+      -DDDC_PROFILING_BUILD_BENCHMARKS=ON
+    - cmake --build build -j4
+    - ctest --test-dir build --output-on-failure
+    - clang-tidy -p build profiling/src/profile_aggregation.c
+
+profiling-windows-test:
+  needs: []
+  tags: ["windows-v2:2022"]
+  script:
+    - >-
+      cmake -S . -B build-profiling -A x64
+      -DDDC_PROFILING_BUILD_TESTS=ON -DDDC_PROFILING_BUILD_EXAMPLES=ON
+      -DDDC_PROFILING_BUILD_BENCHMARKS=ON
+    - cmake --build build-profiling --config Release --parallel 4
+    - ctest --test-dir build-profiling -C Release --output-on-failure
+
 windows-smoke-test:
   needs: []
   tags: ["windows-v2:2022"]

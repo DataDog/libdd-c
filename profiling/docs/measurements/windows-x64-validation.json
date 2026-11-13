@@ -1,0 +1,52 @@
+{
+  "date": "2026-11-13",
+  "platform": "Windows x64",
+  "cmake": "4.5.0",
+  "generator": "Visual Studio 17 2022",
+  "compiler": "MSVC 19.44.35229.0",
+  "configuration": "Release",
+  "release_flags": "/O2 /Ob2 /DNDEBUG",
+  "source_commit": "86dd462ebad979855ac7119017a813fe9748f9ad",
+  "validation_job": "20261113T130700Z-run-script-libdd-c-0fbf921e",
+  "fixture_job": "20261113T131428Z-run-script-libdd-c-b56a385d",
+  "header_order_failure_job": "20261113T125723Z-run-script-libdd-c-07d21c1b",
+  "ctest_passed": 7,
+  "ctest_failed": 0,
+  "standalone_consumers": [
+    "C11",
+    "C++11"
+  ],
+  "coff_public_definitions": 11,
+  "coff_private_definitions": 222,
+  "coff_compiler_data_definitions": 62,
+  "paired_rows": 10,
+  "samples": 1000,
+  "repetitions": 1,
+  "exact_paired_metrics": [
+    "core_allocations",
+    "core_initial",
+    "core_peak",
+    "core_before_flush",
+    "core_after_reset",
+    "output_capacity",
+    "compressed_bytes",
+    "retention"
+  ],
+  "metric_differences": [],
+  "fixture_protobuf_bytes": 432,
+  "fixture_compressed_sha256": "1bff5a40afa1ab836568eee63bbebfb7769f0fd9bc6164974eef54d08bfc33fa",
+  "fixture_byte_identical_to_macos": true,
+  "artifacts_relative_to_win_sync": "winshare/artifacts/libdd-c-validation-20261113T140703387",
+  "artifact_sha256": {
+    "symbols.txt": "a6d97cbe62ea9d9df6828f6be8e237759fe07eb41f150b3641419619cc9c1903",
+    "comparison.json": "c12cf5e0242f6e68b97591258d0b4c3269b8f102d767468dd31f29a6a26614c3",
+    "CMakeCCompiler.cmake": "68000c0e6de921b90921063fb99987b3d7725fcbe6053a583c54ade9c49bc82a",
+    "comparison.csv": "714663a49c53d1472ad7c9e667c338fa5a3badde2208a9d2eda6919cebfc34d7",
+    "semantic.pprof.zst": "1bff5a40afa1ab836568eee63bbebfb7769f0fd9bc6164974eef54d08bfc33fa",
+    "LastTest.log": "a6114a8e7f650bbfa44c2c632ccb318a591683ead317ea5f87d7e86d531a7665"
+  },
+  "limits": [
+    "Smoke execution, not a Windows performance comparison; short CPU intervals quantize to zero.",
+    "No Windows sanitizers, arm64, MinGW or clang-cl execution."
+  ]
+}

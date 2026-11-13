@@ -1,0 +1,4 @@
+# Optional generated-schema fixture validation only. Not a production dependency.
+grpcio-tools==1.76.0
+protobuf==6.33.0
+zstandard==0.25.0
