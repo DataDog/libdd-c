@@ -256,8 +256,11 @@ The first CI execution failed before compilation: Linux jobs could not download
 the fallback decoder through the GitHub-denying proxy, and the Windows job did
 not have CMake on PATH. The rebuilt Linux image includes `libzstd-dev`, pkg-config
 and Python. Test discovery accepts system Zstd >= 1.5.5; the pinned upstream 1.5.7
-fallback is unchanged. Windows CI locates an installed CMake or Visual Studio
-2022's bundled CMake using `ci/setup-windows.ps1`.
+fallback is unchanged. Linux CI normal and ASan/UBSan jobs passed with the rebuilt
+image (`2251089233` and `2251089235`), including Clang-tidy. Windows CI uses the
+existing mirrored dd-trace-py Windows build image, pinned by digest, for MSVC and
+Python. It locates Visual Studio 2022's bundled CMake using
+`ci/setup-windows.ps1`; build outputs stay inside the disposable container.
 
 On macOS arm64 with LLVM 20.1.8, an independent upstream Zstd 1.5.5 static library
 passes all seven CTests. Dependency downloads were disabled and the fallback
@@ -277,10 +280,10 @@ changes do not affect production dependencies, compression or measured builds.
   sanitizer results above are actual executed coverage.
 - Visual Studio multi-config execution is covered; Ninja Multi-Config is not.
   Local `ninja` is a depot-tools shim without a backing binary. No tool was installed.
-- Earlier Linux execution predates the additional validation-only Python/CMake
-  checks; the production engine and vendor sources are unchanged.
+- Earlier Linux GCC execution predates the additional validation-only Python/CMake
+  checks; the later Linux Clang CI jobs execute them. The production engine and
+  vendor sources are unchanged.
 - No Linux arm64, musl, Windows arm64, 32-bit or big-endian execution is claimed.
-  Newly added CI jobs are unexecuted locally.
 - No real SDK or dd-win-prof consumer migration was executed. The real standalone
   C/C++ source consumers are validated; future adapter mapping and the period /
   epoch-zero integration traps are documented in [migration.md](migration.md).

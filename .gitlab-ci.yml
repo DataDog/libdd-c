@@ -76,15 +76,17 @@ profiling-test:
 profiling-windows-test:
   needs: []
   tags: ["windows-v2:2022"]
-  before_script:
-    - . ./ci/setup-windows.ps1
+  variables:
+    WINDOWS_BUILD_IMAGE: "registry.ddbuild.io/images/mirror/dd-trace-py/windows-build@sha256:58c3e28646ddf8a1021a079a380c8840e51f0b88c1489a522beee6ec99413019"
   script:
+    - docker pull "$env:WINDOWS_BUILD_IMAGE"
+    - if ($LASTEXITCODE -ne 0) { throw "Windows build image pull failed." }
     - >-
-      cmake -S . -B build-profiling -G "Visual Studio 17 2022" -A x64
-      -DDDC_PROFILING_BUILD_TESTS=ON -DDDC_PROFILING_BUILD_EXAMPLES=ON
-      -DDDC_PROFILING_BUILD_BENCHMARKS=ON
-    - cmake --build build-profiling --config Release --parallel 4
-    - ctest --test-dir build-profiling -C Release --output-on-failure
+      docker run --rm
+      --mount "type=bind,source=$env:CI_PROJECT_DIR,target=C:\workspace"
+      --workdir C:\workspace "$env:WINDOWS_BUILD_IMAGE"
+      powershell -NoProfile -NonInteractive -File C:\workspace\ci\test-windows.ps1
+    - if ($LASTEXITCODE -ne 0) { throw "Windows profiling validation failed." }
 
 windows-smoke-test:
   needs: []
