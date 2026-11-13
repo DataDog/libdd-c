@@ -8,8 +8,10 @@ cd "$(dirname "$0")/.."
 case "${1:-}" in
   "")
     image=$(awk '/^  CI_IMAGE:/ { gsub(/"/, "", $2); print $2; exit }' .gitlab-ci.yml)
+    git_dir=$(git rev-parse --path-format=absolute --git-common-dir)
     exec docker run --rm --platform linux/amd64 \
       --user "$(id -u):$(id -g)" --volume "$PWD:/src:ro" --workdir /src \
+      --volume "$git_dir:$git_dir:ro" \
       "${image:?CI_IMAGE is missing}" bash ci/check-format.sh --native
     ;;
   --native) ;;

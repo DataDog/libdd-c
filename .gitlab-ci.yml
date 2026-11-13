@@ -27,9 +27,13 @@ build-ci-image:
     CI_ENABLE_CONTAINER_IMAGE_BUILDS: "true"
     BUILD_IMAGE: "registry.ddbuild.io/ci/libdd-c:llvm-${LLVM_VERSION}-${CI_PIPELINE_ID}"
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
       changes:
         - ci/Dockerfile
+    - changes:
+        compare_to: "refs/heads/$CI_DEFAULT_BRANCH"
+        paths:
+          - ci/Dockerfile
     - when: manual
       allow_failure: true
   id_tokens:
