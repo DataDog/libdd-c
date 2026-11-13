@@ -177,10 +177,11 @@ its optional pinned baseline is a read-only staged shallow clone at
 `Z:\winshare\artifacts\libdd-c-baseline-86dd462e.git`.
 
 The original 90-row Mac data and input hashes remain unchanged. Two subsequently
-changed input files are recorded in
+changed input files at the Windows follow-up are recorded in
 [the provenance proof](measurements/macos-post-validation-proof.json): the Windows
-benchmark include block and test-only CMake symbol registration. The latter was
-inactive in measured builds. Old/current Mac benchmark preprocessing is identical
+benchmark include block and test-only CMake symbol registration. The CI follow-up
+below also changes decoder discovery inside the test-only CMake block. Both CMake
+changes are inactive in measured builds. Old/current Mac benchmark preprocessing is identical
 with diagnostic `__LINE__` values normalized. All other recorded inputs still
 match their original hashes.
 
@@ -248,6 +249,22 @@ python3.13 -m venv /tmp/ddc-decoder
 /tmp/ddc-decoder/bin/python profiling/tests/validate_fixture.py /tmp/after.pprof.zst
 # Supply the original aggregation_tests fixture as a second argument to compare.
 ```
+
+## CI dependency follow-up
+
+The first CI execution failed before compilation: Linux jobs could not download
+the fallback decoder through the GitHub-denying proxy, and the Windows job did
+not have CMake on PATH. The rebuilt Linux image includes `libzstd-dev`, pkg-config
+and Python. Test discovery accepts system Zstd >= 1.5.5; the pinned upstream 1.5.7
+fallback is unchanged. Windows CI locates an installed CMake or Visual Studio
+2022's bundled CMake using `ci/setup-windows.ps1`.
+
+On macOS arm64 with LLVM 20.1.8, an independent upstream Zstd 1.5.5 static library
+passes all seven CTests. Dependency downloads were disabled and the fallback
+source path deliberately absent. With the old version requirement, the same
+configuration rejects 1.5.5 and fails at the unavailable fallback; with the fix,
+configuration and tests pass without creating a FetchContent directory. These
+changes do not affect production dependencies, compression or measured builds.
 
 ## Coverage limits and follow-ups
 

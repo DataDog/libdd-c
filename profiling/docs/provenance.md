@@ -54,15 +54,17 @@ There is no vendor decoder, Ruby runtime/GC code, iOS source or Rust binary.
 `vendor/symbols.cmake` maps original names privately, including helpers that may
 be emitted by MSVC. Public includes do not expose these headers.
 
-`licenses/` retains all seven source notices, including dd-trace-rb's license and
-NOTICE, Zstd's BSD license taken upstream from `tools/zstd-update/LICENSE`, nanopb,
-Verstable, rapidhash and pprof. Root `LICENSE-3rdparty.csv` inventories these.
+`licenses/` retains the five third-party license texts and the inherited
+dd-trace-rb license and NOTICE. Zstd's BSD license comes from upstream
+`tools/zstd-update/LICENSE`. Root `LICENSE-3rdparty.csv` inventories the third-party
+components; dd-trace-rb is the snapshot origin recorded above, not an additional
+third-party component.
 Source consumers distributing binaries must retain applicable notices; no install
 or packaging rules are imposed by this feature.
 
 ## Test-only dependencies
 
-Independent decoder: system libzstd >= 1.5.7, otherwise upstream Zstd 1.5.7:
+Independent decoder: system libzstd >= 1.5.5, otherwise upstream Zstd 1.5.7:
 `https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz`,
 SHA256 `eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3`.
 The fetched directory is excluded from install artifacts. Only explicit test

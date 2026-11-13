@@ -7,7 +7,7 @@ stages:
 
 variables:
   LLVM_VERSION: "20.1.8"
-  CI_IMAGE: "registry.ddbuild.io/ci/libdd-c@sha256:8447056f534d3ee2f1f5fd4296958710e59ae14bc5e5b072a740076dec951541"
+  CI_IMAGE: "registry.ddbuild.io/ci/libdd-c@sha256:4a6ece5e28ed1981e76aa90e5525a3e0dfd86e38d133aaf73a422ab41d48eac3"
 
 default:
   retry:
@@ -76,9 +76,11 @@ profiling-test:
 profiling-windows-test:
   needs: []
   tags: ["windows-v2:2022"]
+  before_script:
+    - . ./ci/setup-windows.ps1
   script:
     - >-
-      cmake -S . -B build-profiling -A x64
+      cmake -S . -B build-profiling -G "Visual Studio 17 2022" -A x64
       -DDDC_PROFILING_BUILD_TESTS=ON -DDDC_PROFILING_BUILD_EXAMPLES=ON
       -DDDC_PROFILING_BUILD_BENCHMARKS=ON
     - cmake --build build-profiling --config Release --parallel 4

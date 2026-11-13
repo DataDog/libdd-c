@@ -112,7 +112,7 @@ retained capacity and process RSS are separate costs.
 ## Validation
 
 Production options default OFF. Tests alone may fetch the pinned independent
-Zstd decoder when system libzstd >= 1.5.7 is unavailable.
+Zstd decoder when system libzstd >= 1.5.5 is unavailable.
 
 ```sh
 cmake -S . -B /tmp/ddc-test -DCMAKE_BUILD_TYPE=Release \
