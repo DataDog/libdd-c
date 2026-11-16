@@ -1,0 +1,18 @@
+﻿{
+    "status":  "succeeded",
+    "sourceCommit":  "c7c8a8520c99fddb87f04f8a1fe76258f2854dfa+explicit-string-clear-working-tree",
+    "tests":  [
+                  "ddc_profiling_stack_encoding",
+                  "ddc_profiling_symbol_parser",
+                  "ddc_profiling_symbols",
+                  "ddc_profiling_normal",
+                  "ddc_profiling_collisions",
+                  "ddc_profile_consumer_c",
+                  "ddc_profile_consumer_cpp"
+              ],
+    "configuration":  "Release",
+    "architecture":  "x64",
+    "source":  "C:\\Repos\\libdd-c-strings-20261116T113817Z",
+    "decoderSource":  "C:\\Repos\\libdd-c\\build-profiling-validation-20261113T135725815\\_deps\\ddc_test_zstd-src",
+    "completedAt":  "2026-11-16T11:39:51.3999277Z"
+}

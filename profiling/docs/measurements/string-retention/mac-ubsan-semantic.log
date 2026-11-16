@@ -1,0 +1,1 @@
+aggregation: semantics, timestamps, collisions, packed streaming, warmed reuse, explicit string clearing, spike recovery and OOM/output failures passed

@@ -1,0 +1,8 @@
+{
+  "/tmp/libdd-c-stack-cache/baseline.pprof.zst": "1bff5a40afa1ab836568eee63bbebfb7769f0fd9bc6164974eef54d08bfc33fa",
+  "/tmp/libdd-c-strings._40or4j1/mac-release-semantic.pprof.zst": "1bff5a40afa1ab836568eee63bbebfb7769f0fd9bc6164974eef54d08bfc33fa",
+  "/tmp/libdd-c-strings._40or4j1/mac-ubsan-semantic.pprof.zst": "1bff5a40afa1ab836568eee63bbebfb7769f0fd9bc6164974eef54d08bfc33fa",
+  "/tmp/libdd-c-strings._40or4j1/linux/gcc-asan-ubsan-semantic.pprof.zst": "1bff5a40afa1ab836568eee63bbebfb7769f0fd9bc6164974eef54d08bfc33fa",
+  "/tmp/libdd-c-strings._40or4j1/linux/ubsan-semantic.pprof.zst": "1bff5a40afa1ab836568eee63bbebfb7769f0fd9bc6164974eef54d08bfc33fa",
+  "/tmp/libdd-c-strings._40or4j1/windows/semantic.pprof.zst": "1bff5a40afa1ab836568eee63bbebfb7769f0fd9bc6164974eef54d08bfc33fa"
+}

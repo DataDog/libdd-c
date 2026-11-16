@@ -1,0 +1,5 @@
+error: Signing file /var/folders/q1/xkr01ssn4vn818vnk07gsxh40000gp/T/.ctx-mode-9OlN2M/.git_signing_buffer_tmpxCca50
+Couldn't sign message (signer): communication with agent failed?
+Signing /var/folders/q1/xkr01ssn4vn818vnk07gsxh40000gp/T/.ctx-mode-9OlN2M/.git_signing_buffer_tmpxCca50 failed: communication with agent failed?
+
+fatal: failed to write commit object

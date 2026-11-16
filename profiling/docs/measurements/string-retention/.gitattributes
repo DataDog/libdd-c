@@ -1,0 +1,5 @@
+# Retain raw tool output, patch context and Windows artifacts verbatim.
+*.log -text whitespace=-blank-at-eol
+candidate.patch -text whitespace=-blank-at-eol
+windows/** -text whitespace=-blank-at-eol
+windows/CMakeCache.txt -text whitespace=-blank-at-eol,-blank-at-eof

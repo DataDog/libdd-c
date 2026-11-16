@@ -1,0 +1,19 @@
+Test project /tmp/libdd-c-strings._40or4j1/mac-release
+    Start 1: ddc_profiling_stack_encoding
+1/7 Test #1: ddc_profiling_stack_encoding .....   Passed    0.01 sec
+    Start 2: ddc_profiling_symbol_parser
+2/7 Test #2: ddc_profiling_symbol_parser ......   Passed    0.07 sec
+    Start 3: ddc_profiling_symbols
+3/7 Test #3: ddc_profiling_symbols ............   Passed    0.05 sec
+    Start 4: ddc_profiling_normal
+4/7 Test #4: ddc_profiling_normal .............   Passed    0.53 sec
+    Start 5: ddc_profiling_collisions
+5/7 Test #5: ddc_profiling_collisions .........   Passed    0.32 sec
+    Start 6: ddc_profile_consumer_c
+6/7 Test #6: ddc_profile_consumer_c ...........   Passed    0.01 sec
+    Start 7: ddc_profile_consumer_cpp
+7/7 Test #7: ddc_profile_consumer_cpp .........   Passed    0.01 sec
+
+100% tests passed out of 7
+
+Total Test time (real) =   1.01 sec

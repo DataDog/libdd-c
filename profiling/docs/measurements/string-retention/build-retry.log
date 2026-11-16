@@ -1,0 +1,24 @@
+[  5%] Building C object profiling/CMakeFiles/ddc_profiling_collisions.dir/src/profile_aggregation.c.o
+[ 10%] Building C object profiling/CMakeFiles/ddc_profiling_collisions.dir/vendor/zstd.c.o
+[ 15%] Building C object profiling/CMakeFiles/ddc_profiling.dir/src/profile_aggregation.c.o
+[ 20%] Linking C static library libddc_profiling.a
+[ 35%] Built target ddc_profiling
+[ 40%] Building C object profiling/CMakeFiles/ddc_profiling_stack_encoding.dir/tests/stack_encoding.c.o
+[ 45%] Building C object profiling/CMakeFiles/ddc_profiling_test_normal.dir/tests/test.c.o
+[ 50%] Building CXX object profiling/examples/CMakeFiles/ddc_profile_example_cpp.dir/profile.cpp.o
+[ 55%] Building C object profiling/examples/CMakeFiles/ddc_profile_example_c.dir/profile.c.o
+[ 60%] Linking C executable ddc_profile_example_c
+[ 60%] Built target ddc_profile_example_c
+[ 65%] Linking C executable ddc_profiling_stack_encoding
+[ 70%] Linking C executable ddc_profiling_test_normal
+[ 70%] Built target ddc_profiling_stack_encoding
+[ 70%] Built target ddc_profiling_test_normal
+[ 75%] Linking CXX executable ddc_profile_example_cpp
+[ 75%] Built target ddc_profile_example_cpp
+[ 80%] Linking C static library libddc_profiling_collisions.a
+[ 90%] Built target ddc_profiling_collisions
+[ 95%] Building C object profiling/CMakeFiles/ddc_profiling_test_collisions.dir/tests/test.c.o
+[100%] Linking C executable ddc_profiling_test_collisions
+[100%] Built target ddc_profiling_test_collisions
+ld: warning: building for macOS-16.0, but linking with dylib '/opt/homebrew/opt/zstd/lib/libzstd.1.dylib' which was built for newer version 26.0
+ld: warning: building for macOS-16.0, but linking with dylib '/opt/homebrew/opt/zstd/lib/libzstd.1.dylib' which was built for newer version 26.0

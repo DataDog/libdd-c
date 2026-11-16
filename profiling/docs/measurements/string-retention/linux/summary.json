@@ -1,0 +1,198 @@
+{
+  "source_commit": "c7c8a8520c99fddb87f04f8a1fe76258f2854dfa+explicit-string-clear-working-tree",
+  "source_root": "/tmp/libdd-c-strings.UiYaff/source",
+  "system": {
+    "os": "Linux",
+    "kernel": "6.8.0-1069-aws",
+    "architecture": "x86_64",
+    "libc": [
+      "glibc",
+      "2.35"
+    ]
+  },
+  "compilers": {
+    "clang": "Ubuntu clang version 16.0.6 (++20231112100510+7cbf1a259152-1~exp1~20231112100554.106)\nTarget: x86_64-pc-linux-gnu\nThread model: posix\nInstalledDir: /usr/bin",
+    "gcc": "gcc (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0\nCopyright (C) 2021 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE."
+  },
+  "cmake": "cmake version 3.22.1",
+  "sanitizer_environment": {
+    "ASAN_OPTIONS": "detect_leaks=1:halt_on_error=1:strict_string_checks=1:detect_stack_use_after_return=1",
+    "UBSAN_OPTIONS": "halt_on_error=1:print_stacktrace=1"
+  },
+  "decoder": {
+    "version": "1.5.7",
+    "offline": true,
+    "source": "/tmp/libdd-c-strings.UiYaff/decoder",
+    "archive_sha256": "eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3"
+  },
+  "source_sha256": {
+    "profiling/src/profile_aggregation.c": "a30dd39496f74aab183b8f8ba39cb48f636cccd1fce6db46239661ded981f294",
+    "profiling/include/ddc/profiling.h": "a434a082f31a75b907f6a9f163997df517c84ed34a5314b49e0c4440b2a48678",
+    "profiling/CMakeLists.txt": "dbc98fa4f0415fe1505e39893a847624e6e488c7ee813f90182e205a42cf2b07",
+    "profiling/tests/test.c": "26d794abf28de2e266a37b0f8496c15535e99814b26c7645a6fee11e6d325b2b",
+    "profiling/tests/stack_encoding.c": "d19719ff8c69d53019bc34fb2b468001d44b0c80bd9d2da47a7c76af1a6afa34",
+    "profiling/tests/check_symbols.py": "1104789cdd7abd200b2443dd8b9bed1a875aca47b505e39b5bd1cd84caeb2408"
+  },
+  "configurations": {
+    "gcc-asan-ubsan": {
+      "build_type": "Debug",
+      "cc": "gcc",
+      "cxx": "g++",
+      "steps": [
+        {
+          "command": [
+            "cmake",
+            "-S",
+            "/tmp/libdd-c-strings.UiYaff/source",
+            "-B",
+            "/tmp/libdd-c-strings.UiYaff/build-gcc-asan-ubsan",
+            "-G",
+            "Unix Makefiles",
+            "-DCMAKE_C_COMPILER=/usr/bin/gcc",
+            "-DCMAKE_CXX_COMPILER=/usr/bin/g++",
+            "-DCMAKE_C_STANDARD=11",
+            "-DCMAKE_C_EXTENSIONS=OFF",
+            "-DCMAKE_CXX_STANDARD=11",
+            "-DCMAKE_CXX_EXTENSIONS=OFF",
+            "-DCMAKE_BUILD_TYPE=Debug",
+            "-DCMAKE_C_FLAGS=-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -fsanitize-address-use-after-scope",
+            "-DCMAKE_CXX_FLAGS=-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -fsanitize-address-use-after-scope",
+            "-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address,undefined",
+            "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
+            "-DDDC_PROFILING_BUILD_TESTS=ON",
+            "-DDDC_PROFILING_BUILD_EXAMPLES=ON",
+            "-DFETCHCONTENT_FULLY_DISCONNECTED=ON",
+            "-DFETCHCONTENT_SOURCE_DIR_DDC_TEST_ZSTD=/tmp/libdd-c-strings.UiYaff/decoder"
+          ],
+          "exit_code": 0,
+          "duration_seconds": 3.156,
+          "log": "gcc-asan-ubsan-configure.log"
+        },
+        {
+          "command": [
+            "cmake",
+            "--build",
+            "/tmp/libdd-c-strings.UiYaff/build-gcc-asan-ubsan",
+            "--parallel",
+            "4"
+          ],
+          "exit_code": 0,
+          "duration_seconds": 10.929,
+          "log": "gcc-asan-ubsan-build.log"
+        },
+        {
+          "command": [
+            "ctest",
+            "--test-dir",
+            "/tmp/libdd-c-strings.UiYaff/build-gcc-asan-ubsan",
+            "--output-on-failure",
+            "--timeout",
+            "180"
+          ],
+          "exit_code": 0,
+          "duration_seconds": 8.639,
+          "log": "gcc-asan-ubsan-ctest.log"
+        },
+        {
+          "command": [
+            "/tmp/libdd-c-strings.UiYaff/build-gcc-asan-ubsan/profiling/ddc_profiling_test_normal",
+            "/tmp/libdd-c-strings.UiYaff/evidence/gcc-asan-ubsan-semantic.pprof.zst"
+          ],
+          "exit_code": 0,
+          "duration_seconds": 7.547,
+          "log": "gcc-asan-ubsan-semantic.log"
+        }
+      ],
+      "tests": [
+        "ddc_profiling_stack_encoding",
+        "ddc_profiling_symbol_parser",
+        "ddc_profiling_normal",
+        "ddc_profiling_collisions",
+        "ddc_profile_consumer_c",
+        "ddc_profile_consumer_cpp"
+      ],
+      "semantic_sha256": "1bff5a40afa1ab836568eee63bbebfb7769f0fd9bc6164974eef54d08bfc33fa",
+      "status": "passed"
+    },
+    "ubsan": {
+      "build_type": "RelWithDebInfo",
+      "cc": "clang",
+      "cxx": "clang++",
+      "steps": [
+        {
+          "command": [
+            "cmake",
+            "-S",
+            "/tmp/libdd-c-strings.UiYaff/source",
+            "-B",
+            "/tmp/libdd-c-strings.UiYaff/build-ubsan",
+            "-G",
+            "Unix Makefiles",
+            "-DCMAKE_C_COMPILER=/usr/bin/clang",
+            "-DCMAKE_CXX_COMPILER=/usr/bin/clang++",
+            "-DCMAKE_C_STANDARD=11",
+            "-DCMAKE_C_EXTENSIONS=OFF",
+            "-DCMAKE_CXX_STANDARD=11",
+            "-DCMAKE_CXX_EXTENSIONS=OFF",
+            "-DCMAKE_BUILD_TYPE=RelWithDebInfo",
+            "-DCMAKE_C_FLAGS=-fsanitize=undefined -fno-sanitize-recover=all -fno-omit-frame-pointer",
+            "-DCMAKE_CXX_FLAGS=-fsanitize=undefined -fno-sanitize-recover=all -fno-omit-frame-pointer",
+            "-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=undefined",
+            "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
+            "-DDDC_PROFILING_BUILD_TESTS=ON",
+            "-DDDC_PROFILING_BUILD_EXAMPLES=ON",
+            "-DFETCHCONTENT_FULLY_DISCONNECTED=ON",
+            "-DFETCHCONTENT_SOURCE_DIR_DDC_TEST_ZSTD=/tmp/libdd-c-strings.UiYaff/decoder"
+          ],
+          "exit_code": 0,
+          "duration_seconds": 4.496,
+          "log": "ubsan-configure.log"
+        },
+        {
+          "command": [
+            "cmake",
+            "--build",
+            "/tmp/libdd-c-strings.UiYaff/build-ubsan",
+            "--parallel",
+            "4"
+          ],
+          "exit_code": 0,
+          "duration_seconds": 20.348,
+          "log": "ubsan-build.log"
+        },
+        {
+          "command": [
+            "ctest",
+            "--test-dir",
+            "/tmp/libdd-c-strings.UiYaff/build-ubsan",
+            "--output-on-failure",
+            "--timeout",
+            "180"
+          ],
+          "exit_code": 0,
+          "duration_seconds": 1.34,
+          "log": "ubsan-ctest.log"
+        },
+        {
+          "command": [
+            "/tmp/libdd-c-strings.UiYaff/build-ubsan/profiling/ddc_profiling_test_normal",
+            "/tmp/libdd-c-strings.UiYaff/evidence/ubsan-semantic.pprof.zst"
+          ],
+          "exit_code": 0,
+          "duration_seconds": 1.106,
+          "log": "ubsan-semantic.log"
+        }
+      ],
+      "tests": [
+        "ddc_profiling_stack_encoding",
+        "ddc_profiling_symbol_parser",
+        "ddc_profiling_normal",
+        "ddc_profiling_collisions",
+        "ddc_profile_consumer_c",
+        "ddc_profile_consumer_cpp"
+      ],
+      "semantic_sha256": "1bff5a40afa1ab836568eee63bbebfb7769f0fd9bc6164974eef54d08bfc33fa",
+      "status": "passed"
+    }
+  }
+}

@@ -1,0 +1,3 @@
+/tmp/libdd-c-strings.UiYaff
+nc: unix connect failed: Connection refused
+nc: /var/run/workspaces/datadog-agent/statsd.sock: Connection refused

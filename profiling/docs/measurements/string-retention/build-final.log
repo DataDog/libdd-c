@@ -1,0 +1,27 @@
+[  5%] Building C object profiling/CMakeFiles/ddc_profiling.dir/src/profile_aggregation.c.o
+[ 10%] Building C object profiling/CMakeFiles/ddc_profiling.dir/vendor/pb_common.c.o
+[ 15%] Building C object profiling/CMakeFiles/ddc_profiling.dir/vendor/pb_encode.c.o
+[ 20%] Building C object profiling/CMakeFiles/ddc_profiling_collisions.dir/vendor/pb_common.c.o
+[ 25%] Building C object profiling/CMakeFiles/ddc_profiling.dir/vendor/zstd.c.o
+[ 30%] Building C object profiling/CMakeFiles/ddc_profiling_collisions.dir/src/profile_aggregation.c.o
+[ 35%] Building C object profiling/CMakeFiles/ddc_profiling_collisions.dir/vendor/pb_encode.c.o
+[ 40%] Building C object profiling/CMakeFiles/ddc_profiling_collisions.dir/vendor/zstd.c.o
+[ 45%] Linking C static library libddc_profiling.a
+[ 50%] Linking C static library libddc_profiling_collisions.a
+[ 50%] Built target ddc_profiling
+[ 50%] Built target ddc_profiling_collisions
+[ 55%] Building C object profiling/CMakeFiles/ddc_profiling_stack_encoding.dir/tests/stack_encoding.c.o
+[ 60%] Building C object profiling/CMakeFiles/ddc_profiling_test_normal.dir/tests/test.c.o
+[ 65%] Building C object profiling/examples/CMakeFiles/ddc_profile_example_c.dir/profile.c.o
+[ 70%] Building CXX object profiling/examples/CMakeFiles/ddc_profile_example_cpp.dir/profile.cpp.o
+[ 75%] Building C object profiling/CMakeFiles/ddc_profiling_test_collisions.dir/tests/test.c.o
+[ 80%] Linking C executable ddc_profile_example_c
+[ 85%] Linking C executable ddc_profiling_stack_encoding
+[ 85%] Built target ddc_profile_example_c
+[ 90%] Linking C executable ddc_profiling_test_collisions
+[ 95%] Linking C executable ddc_profiling_test_normal
+[ 95%] Built target ddc_profiling_stack_encoding
+[ 95%] Built target ddc_profiling_test_collisions
+[ 95%] Built target ddc_profiling_test_normal
+[100%] Linking CXX executable ddc_profile_example_cpp
+[100%] Built target ddc_profile_example_cpp

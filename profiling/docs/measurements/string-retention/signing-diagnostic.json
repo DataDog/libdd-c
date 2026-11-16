@@ -1,0 +1,7 @@
+{
+  "ssh_auth_sock_set": true,
+  "ssh_auth_sock_exists": true,
+  "ssh_add_exit": 0,
+  "ssh_add_error": "",
+  "listed_keys": 4
+}

@@ -1,0 +1,13 @@
+Verified 49 source files and pinned offline decoder
+Starting gcc-asan-ubsan
+gcc-asan-ubsan configure: 0
+gcc-asan-ubsan build: 0
+gcc-asan-ubsan ctest: 0
+gcc-asan-ubsan: passed
+Starting ubsan
+ubsan configure: 0
+ubsan build: 0
+ubsan ctest: 0
+ubsan: passed
+nc: unix connect failed: Connection refused
+nc: /var/run/workspaces/datadog-agent/statsd.sock: Connection refused

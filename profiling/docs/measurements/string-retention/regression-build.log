@@ -1,0 +1,12 @@
+[ 11%] Building C object CMakeFiles/baseline.dir/tmp/libdd-c-strings._40or4j1/baseline_profile_aggregation.c.o
+[ 22%] Building C object CMakeFiles/baseline.dir/Users/erwan.viollet/go/src/github.com/DataDog/libdd-c-cache-encoded-stacks/profiling/vendor/pb_common.c.o
+[ 33%] Building C object CMakeFiles/baseline.dir/Users/erwan.viollet/go/src/github.com/DataDog/libdd-c-cache-encoded-stacks/profiling/vendor/pb_encode.c.o
+[ 44%] Building C object CMakeFiles/baseline.dir/Users/erwan.viollet/go/src/github.com/DataDog/libdd-c-cache-encoded-stacks/profiling/vendor/zstd.c.o
+[ 55%] Building C object CMakeFiles/probe_candidate.dir/tmp/libdd-c-strings._40or4j1/retention_probe.c.o
+[ 66%] Linking C executable probe_candidate
+[ 66%] Built target probe_candidate
+[ 77%] Linking C static library libbaseline.a
+[ 77%] Built target baseline
+[ 88%] Building C object CMakeFiles/probe_baseline.dir/tmp/libdd-c-strings._40or4j1/retention_probe.c.o
+[100%] Linking C executable probe_baseline
+[100%] Built target probe_baseline

@@ -1,0 +1,11 @@
+[ 25%] Built target ddc_profiling
+[ 50%] Built target ddc_profiling_collisions
+[ 60%] Built target ddc_profiling_stack_encoding
+[ 65%] Building C object profiling/CMakeFiles/ddc_profiling_test_normal.dir/tests/test.c.o
+[ 75%] Built target ddc_profile_example_c
+[ 80%] Building C object profiling/CMakeFiles/ddc_profiling_test_collisions.dir/tests/test.c.o
+[ 90%] Built target ddc_profile_example_cpp
+[ 95%] Linking C executable ddc_profiling_test_collisions
+[100%] Linking C executable ddc_profiling_test_normal
+[100%] Built target ddc_profiling_test_collisions
+[100%] Built target ddc_profiling_test_normal
