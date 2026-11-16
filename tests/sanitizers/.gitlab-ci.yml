@@ -38,7 +38,10 @@ sanitizer-runtime-windows:
       docker run --rm
       --mount "type=bind,source=$env:CI_PROJECT_DIR,target=C:\workspace"
       --workdir C:\workspace "$env:WINDOWS_BUILD_IMAGE"
-      powershell -NoProfile -NonInteractive -File C:\workspace\tests\sanitizers\windows.ps1
+      powershell -NoProfile -NonInteractive -Command
+      '$python = uv python find --offline cpython-3.12-windows-x86_64;
+      if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE };
+      & C:\workspace\tests\sanitizers\windows.ps1 -PythonExecutable $python'
     - if ($LASTEXITCODE -ne 0) { throw "Windows ASan validation failed." }
   artifacts:
     when: always
