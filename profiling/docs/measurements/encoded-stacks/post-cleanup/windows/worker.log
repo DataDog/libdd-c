@@ -1,0 +1,167 @@
+[2026-11-16 09:59:21] [INFO] === Windows Development Sync Script Started ===
+[2026-11-16 09:59:21] [INFO] Projects: libdd-c
+[2026-11-16 09:59:21] [INFO] Sync Third-party: False
+[2026-11-16 09:59:21] [INFO] --- Processing project: libdd-c ---
+[2026-11-16 09:59:21] [INFO] Shared Path: Z:\libdd-c
+[2026-11-16 09:59:21] [INFO] Local Path: C:\Repos\libdd-c
+[2026-11-16 09:59:21] [INFO] Starting sync for libdd-c : Z:\libdd-c -> C:\Repos\libdd-c
+[2026-11-16 09:59:21] [INFO] Executing robocopy with arguments: Z:\libdd-c C:\Repos\libdd-c /MIR /XD .git .vs obj Debug Release build build-* cmake-build-* /R:3 /W:5 /MT:8 /NP
+[2026-11-16 09:59:21] [INFO] Using /MIR to mirror source (deleted files on Mac will be removed on Windows)
+[2026-11-16 09:59:21] [INFO] Excluded dirs: .git, .vs, obj, Debug, Release, build, build-*, cmake-build-*
+[2026-11-16 09:59:21] [INFO] Sync completed successfully for libdd-c
+[2026-11-16 09:59:21] [INFO] === Script completed successfully ===
+Verified 49 snapshot files.
+cmake version 4.5.0-rc1
+
+CMake suite maintained and supported by Kitware (kitware.com/cmake).
+-- Selecting Windows SDK version 10.0.26100.0 to target Windows 10.0.26200.
+-- The C compiler identification is MSVC 19.44.35230.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: C:/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+CMake Warning (author) at C:/Users/Erwan Viollet/AppData/Local/CMake/share/cmake-4.5/Modules/FetchContent.cmake:1386 (message):
+  The DOWNLOAD_EXTRACT_TIMESTAMP option was not given and policy CMP0135 is
+  not set.  The policy's OLD behavior will be used.  When using a URL
+  download, the timestamps of extracted files should preferably be that of
+  the time of extraction, otherwise code that depends on the extracted
+  contents might not be rebuilt if the URL changes.  The OLD behavior
+  preserves the timestamps from the archive instead, but this is usually not
+  what you want.  Update your project to the NEW behavior or specify the
+  DOWNLOAD_EXTRACT_TIMESTAMP option with a value of true to avoid this
+  robustness issue.
+Call Stack (most recent call first):
+  profiling/CMakeLists.txt:38 (FetchContent_Declare)
+This warning is for project developers.  Use -Wno-author to suppress it.
+System.Management.Automation.RemoteException
+-- The ASM compiler identification is MSVC
+CMake Warning (policy) at C:/Users/Erwan Viollet/AppData/Local/CMake/share/cmake-4.5/Modules/CMakeDetermineASMCompiler.cmake:237 (cmake_policy):
+  Policy CMP0194 is not set: MSVC is not an assembler for language ASM.  Run
+  "cmake --help-policy CMP0194" for policy details.  Use the cmake_policy
+  command to set the policy and suppress this warning.
+Call Stack (most recent call first):
+  C:/Repos/libdd-c/build-profiling-validation-20261113T135725815/_deps/ddc_test_zstd-src/build/cmake/CMakeLists.txt:36 (project)
+This warning is for project developers.  Use -Wno-author or -Wno-policy to
+suppress it.
+System.Management.Automation.RemoteException
+-- Found assembler: C:/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe
+-- The CXX compiler identification is MSVC 19.44.35230.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: C:/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- ZSTD VERSION: 1.5.7
+-- Performing Test C_FLAG_MP
+-- Performing Test C_FLAG_MP - Success
+-- Performing Test CXX_FLAG_MP
+-- Performing Test CXX_FLAG_MP - Success
+-- Performing Test C_FLAG_D_UNICODE
+-- Performing Test C_FLAG_D_UNICODE - Success
+-- Performing Test CXX_FLAG_D_UNICODE
+-- Performing Test CXX_FLAG_D_UNICODE - Success
+-- Performing Test C_FLAG_DUNICODE
+-- Performing Test C_FLAG_DUNICODE - Success
+-- Performing Test CXX_FLAG_DUNICODE
+-- Performing Test CXX_FLAG_DUNICODE - Success
+-- CMAKE_INSTALL_PREFIX: C:/Program Files/libdd_c
+-- CMAKE_INSTALL_LIBDIR: lib
+-- ZSTD_LEGACY_SUPPORT defined!
+-- ZSTD_MULTITHREAD_SUPPORT is enabled
+-- Configuring done (9.9s)
+-- Generating done (0.5s)
+-- Build files have been written to: C:/Repos/libdd-c-essential-c7c8a85/build-regressions
+MSBuild version 17.14.60+43b635718 for .NET Framework
+
+  1>Checking Build System
+  Building Custom Rule C:/Repos/libdd-c/build-profiling-validation-20261113T135725815/_deps/ddc_test_zstd-src/build/cmake/lib/CMakeLists.txt
+  Building Custom Rule C:/Repos/libdd-c-essential-c7c8a85/profiling/CMakeLists.txt
+  Building Custom Rule C:/Repos/libdd-c-essential-c7c8a85/profiling/CMakeLists.txt
+  debug.c
+  entropy_common.c
+  error_private.c
+  fse_decompress.c
+  pool.c
+  threading.c
+  xxhash.c
+  zstd_common.c
+  fse_compress.c
+  hist.c
+  huf_compress.c
+  zstd_compress.c
+  zstd_compress_literals.c
+  zstd_compress_sequences.c
+  zstd_compress_superblock.c
+  zstd_double_fast.c
+  zstd_fast.c
+  zstd_lazy.c
+  zstd_ldm.c
+  zstd_opt.c
+  zstd_preSplit.c
+  zstdmt_compress.c
+  huf_decompress.c
+  zstd_ddict.c
+  zstd_decompress.c
+  zstd_decompress_block.c
+  cover.c
+  divsufsort.c
+  fastcover.c
+  zdict.c
+  zstd_v01.c
+  zstd_v02.c
+  zstd_v03.c
+  profile_aggregation.c
+  profile_aggregation.c
+  zstd_v04.c
+  pb_common.c
+  zstd_v05.c
+  zstd_v06.c
+  pb_common.c
+  pb_encode.c
+  pb_encode.c
+  zstd.c
+  zstd.c
+  Generating Code...
+  Generating Code...
+  zstd_v07.c
+  ddc_profiling_collisions.vcxproj -> C:\Repos\libdd-c-essential-c7c8a85\build-regressions\profiling\Release\ddc_profiling_collisions.lib
+  ddc_profiling.vcxproj -> C:\Repos\libdd-c-essential-c7c8a85\build-regressions\profiling\Release\ddc_profiling.lib
+  libzstd_static.vcxproj -> C:\Repos\libdd-c-essential-c7c8a85\build-regressions\_deps\ddc_test_zstd-build\lib\Release\zstd_static.lib
+  Building Custom Rule C:/Repos/libdd-c-essential-c7c8a85/profiling/examples/CMakeLists.txt
+  Building Custom Rule C:/Repos/libdd-c-essential-c7c8a85/profiling/examples/CMakeLists.txt
+  Building Custom Rule C:/Repos/libdd-c-essential-c7c8a85/profiling/CMakeLists.txt
+  Building Custom Rule C:/Repos/libdd-c-essential-c7c8a85/profiling/CMakeLists.txt
+  profile.cpp
+  stack_encoding.c
+  Building Custom Rule C:/Repos/libdd-c-essential-c7c8a85/profiling/CMakeLists.txt
+  profile.c
+  ddc_profile_example_c.vcxproj -> C:\Repos\libdd-c-essential-c7c8a85\build-regressions\profiling\examples\Release\ddc_profile_example_c.exe
+  test.c
+  ddc_profile_example_cpp.vcxproj -> C:\Repos\libdd-c-essential-c7c8a85\build-regressions\profiling\examples\Release\ddc_profile_example_cpp.exe
+  ddc_profiling_stack_encoding.vcxproj -> C:\Repos\libdd-c-essential-c7c8a85\build-regressions\profiling\Release\ddc_profiling_stack_encoding.exe
+  test.c
+  ddc_profiling_test_collisions.vcxproj -> C:\Repos\libdd-c-essential-c7c8a85\build-regressions\profiling\Release\ddc_profiling_test_collisions.exe
+  ddc_profiling_test_normal.vcxproj -> C:\Repos\libdd-c-essential-c7c8a85\build-regressions\profiling\Release\ddc_profiling_test_normal.exe
+  Building Custom Rule C:/Repos/libdd-c-essential-c7c8a85/CMakeLists.txt
+Test project C:/Repos/libdd-c-essential-c7c8a85/build-regressions
+    Start 1: ddc_profiling_stack_encoding
+1/7 Test #1: ddc_profiling_stack_encoding .....   Passed    1.11 sec
+    Start 2: ddc_profiling_symbol_parser
+2/7 Test #2: ddc_profiling_symbol_parser ......   Passed    0.08 sec
+    Start 3: ddc_profiling_symbols
+3/7 Test #3: ddc_profiling_symbols ............   Passed    0.22 sec
+    Start 4: ddc_profiling_normal
+4/7 Test #4: ddc_profiling_normal .............   Passed    1.68 sec
+    Start 5: ddc_profiling_collisions
+5/7 Test #5: ddc_profiling_collisions .........   Passed    1.48 sec
+    Start 6: ddc_profile_consumer_c
+6/7 Test #6: ddc_profile_consumer_c ...........   Passed    1.29 sec
+    Start 7: ddc_profile_consumer_cpp
+7/7 Test #7: ddc_profile_consumer_cpp .........   Passed    0.53 sec
+
+100% tests passed out of 7
+
+Total Test time (real) =   6.42 sec
+aggregation: semantics, timestamps, collisions, packed streaming, warmed reuse, three-cycle eviction, spike recovery, churn/compaction and OOM/output failures passed
+Post-cleanup Windows validation succeeded.

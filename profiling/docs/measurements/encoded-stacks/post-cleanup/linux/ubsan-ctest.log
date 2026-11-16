@@ -1,0 +1,18 @@
+Internal ctest changing into directory: /tmp/libdd-c-essential-sanitizers.Nsimd1/build-ubsan
+Test project /tmp/libdd-c-essential-sanitizers.Nsimd1/build-ubsan
+    Start 1: ddc_profiling_stack_encoding
+1/6 Test #1: ddc_profiling_stack_encoding .....   Passed    0.00 sec
+    Start 2: ddc_profiling_symbol_parser
+2/6 Test #2: ddc_profiling_symbol_parser ......   Passed    0.06 sec
+    Start 3: ddc_profiling_normal
+3/6 Test #3: ddc_profiling_normal .............   Passed    1.22 sec
+    Start 4: ddc_profiling_collisions
+4/6 Test #4: ddc_profiling_collisions .........   Passed    0.22 sec
+    Start 5: ddc_profile_consumer_c
+5/6 Test #5: ddc_profile_consumer_c ...........   Passed    0.00 sec
+    Start 6: ddc_profile_consumer_cpp
+6/6 Test #6: ddc_profile_consumer_cpp .........   Passed    0.00 sec
+
+100% tests passed, 0 tests failed out of 6
+
+Total Test time (real) =   1.50 sec

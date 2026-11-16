@@ -164,5 +164,12 @@
     "initial_clang_asan": "failed; empty-program runtime reproduced 6/20 SIGSEGVs; no Clang ASan pass claimed",
     "evidence_directory": "linux",
     "performance_comparison": false
+  },
+  "post_cleanup": {
+    "source_commit": "c7c8a8520c99fddb87f04f8a1fe76258f2854dfa",
+    "evidence_directory": "post-cleanup",
+    "normal_tests": 7,
+    "sanitizer_tests": 6,
+    "status": "passed"
   }
 }

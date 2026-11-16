@@ -1,0 +1,16 @@
+{
+  "source_commit": "c7c8a8520c99fddb87f04f8a1fe76258f2854dfa",
+  "production_files_unchanged_from": "9e9b88886edc6cc442bb47b12448ba6e3ecdf657",
+  "production_files_compared": 22,
+  "production_c_only_default_build": "passed; no C++ compiler or fetched test dependencies",
+  "macos_tests": 7,
+  "windows_tests": 7,
+  "windows_job": "20261116T085912Z-run-script-libdd-c-4a58cc26",
+  "gcc_asan_ubsan_tests": 6,
+  "clang_ubsan_tests": 6,
+  "independent_decode": "passed; four builds compressed-byte-identical",
+  "semantic_sha256": "1bff5a40afa1ab836568eee63bbebfb7769f0fd9bc6164974eef54d08bfc33fa",
+  "ci_yaml_parse": "passed; all job scripts arrays of strings",
+  "scope": "minimal code/usage/licensing plus focused regression tests; all research/validation infrastructure on backup",
+  "initial_clang_asan_failure": "preserved unchanged under ../linux/initial-clang; no Clang ASan pass claimed"
+}

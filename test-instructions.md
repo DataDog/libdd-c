@@ -1,5 +1,18 @@
 # PROF-16455 encoded-stack validation
 
+This backup branch retains the complete benchmark/validation infrastructure and
+research notes. The extraction branch was trimmed at `c7c8a85` to production code,
+usage/licensing documentation and focused regressions. Its post-cleanup checks
+passed seven tests on macOS/Windows and six under each Linux sanitizer build;
+[results](profiling/docs/measurements/encoded-stacks/post-cleanup/summary.json).
+The count drops only because the comparison-runner test was moved to this backup.
+
+The initial Clang ASan failures and empty-program reproduction remain under
+`profiling/docs/measurements/encoded-stacks/linux/initial-clang/`. They were not
+suppressed or reclassified as a passing Clang ASan run. GCC ASan+UBSan and Clang
+UBSan passed, including after cleanup. All production C/header/vendor/schema and
+license files are unchanged by the cleanup.
+
 Run from this worktree. Baseline is
 `7c3bd7ce1301f5cb1ff108d9715d6f32d2f7c1be`.
 The macOS commands use locally installed LLVM 20.1.8 and an independent system

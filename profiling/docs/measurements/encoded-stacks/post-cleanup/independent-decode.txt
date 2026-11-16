@@ -1,0 +1,4 @@
+/tmp/libdd-c-stack-cache/post-cleanup/macos/semantic.pprof.zst: generated-schema semantics/references/timestamps/order valid (432 protobuf bytes)
+/tmp/libdd-c-stack-cache/post-cleanup/windows/semantic.pprof.zst: generated-schema semantics/references/timestamps/order valid (432 protobuf bytes)
+/tmp/libdd-c-stack-cache/post-cleanup/linux/gcc-asan-ubsan-semantic.pprof.zst: generated-schema semantics/references/timestamps/order valid (432 protobuf bytes)
+/tmp/libdd-c-stack-cache/post-cleanup/linux/ubsan-semantic.pprof.zst: generated-schema semantics/references/timestamps/order valid (432 protobuf bytes)

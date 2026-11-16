@@ -1,0 +1,7 @@
+[ 25%] Built target ddc_profiling_collisions
+[ 50%] Built target ddc_profiling
+[ 60%] Built target ddc_profiling_test_collisions
+[ 70%] Built target ddc_profiling_stack_encoding
+[ 80%] Built target ddc_profiling_test_normal
+[ 90%] Built target ddc_profile_example_c
+[100%] Built target ddc_profile_example_cpp
