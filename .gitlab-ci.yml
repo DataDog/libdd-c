@@ -61,14 +61,15 @@ profiling-test:
   script:
     - >-
       if [ "$PROFILING_SANITIZERS" = "ON" ]; then
-        export CFLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer';
+        export CFLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all';
         export CXXFLAGS="$CFLAGS";
+        export ASAN_OPTIONS='detect_leaks=1:halt_on_error=1';
+        export UBSAN_OPTIONS='halt_on_error=1:print_stacktrace=1';
       fi
     - >-
       cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
       -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
       -DDDC_PROFILING_BUILD_TESTS=ON -DDDC_PROFILING_BUILD_EXAMPLES=ON
-      -DDDC_PROFILING_BUILD_BENCHMARKS=ON
     - cmake --build build -j4
     - ctest --test-dir build --output-on-failure
     - clang-tidy -p build profiling/src/profile_aggregation.c
@@ -87,10 +88,3 @@ profiling-windows-test:
       --workdir C:\workspace "$env:WINDOWS_BUILD_IMAGE"
       powershell -NoProfile -NonInteractive -File C:\workspace\ci\test-windows.ps1
     - if ($LASTEXITCODE -ne 0) { throw "Windows profiling validation failed." }
-
-windows-smoke-test:
-  needs: []
-  tags: ["windows-v2:2022"]
-  script:
-    - Write-Output "Windows CI is configured."
-    - $PSVersionTable.PSVersion.ToString()

@@ -4,7 +4,6 @@ First-party engine and tests: DataDog/dd-win-prof, exact commit
 `86dd462ebad979855ac7119017a813fe9748f9ad` (PR #94),
 `packages/profile-aggregation/{src,include,tests}`. Apache-2.0,
 Copyright 2026 Datadog, Inc. No code was taken from dd-win-prof main.
-The source checkout was clean and was not edited.
 
 ## Intentional changes
 
@@ -12,7 +11,7 @@ The source checkout was clean and was not edited.
   symbols replace `profile_aggregation.h`, `pa_profile` and `pa_*`.
 - One length-aware constructor replaces the legacy and sized constructors.
   The legacy `strlen` conversion is removed, not exposed as compatibility API.
-- Source-consumer CMake target, separate optional test/benchmark/example targets.
+- Source-consumer CMake target with optional regression tests and examples.
   No root install rules or unrelated Windows targets. Component include paths
   precede inherited parent paths so private headers cannot silently resolve to a
   consumer's different Zstd/nanopb/hash-table versions.
@@ -21,15 +20,18 @@ The source checkout was clean and was not edited.
   functions retain local cognitive-complexity exceptions. The optional Annex K
   API-name heuristic is disabled for portable C, not analyzer bounds/null checks.
 - Removed the experimental compression-timing hook. Collision injection is only
-  compiled into a separate test library. Allocator measurement uses public APIs.
+  compiled into a separate test library.
 - Vendor symbol namespace changes from `ddpa_` to `ddc_profile_private_`, including
   a private compile-definition map for MSVC-emitted rapidhash inline helpers.
 - Focused tests are ported, with extra seven-column/order/reset and accepted
-  partial-sink-output/retry checks. New C/C++ examples and C++ measurement driver.
+  partial-sink-output/retry checks. C/C++ examples check source consumption.
+- Stack keys use generation-local location wire IDs and cache packed protobuf
+  bytes when they fit within the space saved by the smaller key. The public
+  `DDC_PROFILE_MAX_STACK_DEPTH` limit is 256; longer inputs return LIMIT without
+  truncation.
 
-Aggregation, retention thresholds, workspace sizing, compression settings,
-streaming buffers and protobuf wire-field order are unchanged. No memory-policy
-or compression optimization is included.
+Aggregation semantics, retention thresholds, workspace sizing, compression
+settings, streaming buffers and protobuf wire-field order are unchanged.
 
 ## Private third-party code
 
@@ -69,9 +71,4 @@ Independent decoder: system libzstd >= 1.5.5, otherwise upstream Zstd 1.5.7:
 SHA256 `eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3`.
 The fetched directory is excluded from install artifacts. Only explicit test
 configuration fetches or links it. Correctness tests use a separately implemented
-protobuf wire decoder. Optional generated-schema validation uses Python protobuf,
-grpcio-tools and zstandard, outside production builds.
-
-Historical Rust baseline, HTTP exporter, reports, SDK adapters and Windows
-scaffolding were not copied. Measurements in this repository are new paired C
-extraction measurements, not historical Rust/v47 conclusions.
+protobuf wire decoder. Optional symbol checks use Python's standard library.

@@ -28,7 +28,7 @@ cmake --build /tmp/ddc-consumer
 
 ## API and ownership
 
-[Public header](include/ddc/profiling.h), [design](docs/design.md).
+[Public header](include/ddc/profiling.h).
 All functions return `ddc_profile_status` except destroy.
 
 1. **Create** with a nonempty ordered array of `ddc_profile_value_type`, each
@@ -44,6 +44,8 @@ All functions return `ddc_profile_status` except destroy.
    and start line. A location contains a mapping, address and at most one
    function/line. No inline-frame list, mapping flags, columns or folded markers.
    Stacks are ordered leaf-first location IDs; order and duplicate frames survive.
+   Depth is limited to `DDC_PROFILE_MAX_STACK_DEPTH` (256). Longer stacks return
+   `DDC_PROFILE_LIMIT` without truncation or changing the output ID.
    Labels are ordered, with string values or int64 numeric values and optional
    string unit. `is_numeric` must be 0 or 1; numeric labels require `str == 0`,
    string labels require `num == 0 && num_unit == 0`. Numeric zero is preserved.
@@ -116,20 +118,21 @@ Zstd decoder when system libzstd >= 1.5.5 is unavailable.
 
 ```sh
 cmake -S . -B /tmp/ddc-test -DCMAKE_BUILD_TYPE=Release \
-  -DDDC_PROFILING_BUILD_TESTS=ON -DDDC_PROFILING_BUILD_EXAMPLES=ON \
-  -DDDC_PROFILING_BUILD_BENCHMARKS=ON
+  -DDDC_PROFILING_BUILD_TESTS=ON -DDDC_PROFILING_BUILD_EXAMPLES=ON
 cmake --build /tmp/ddc-test -j4
 ctest --test-dir /tmp/ddc-test --output-on-failure
 ./ci/check-format.sh
 ```
 
-With Python 3 available, the root test build also checks comparison-runner
-configuration/executable selection and COFF namespace parsing. Run these isolated
-checks with `python3 -B profiling/tests/test_compare_extraction.py` and
-`python3 -B profiling/tests/test_check_symbols.py`. MSVC test builds also audit the
-production archive with `dumpbin` when it is available beside the compiler.
+Tests cover aggregation, timestamp presence, depth/encoding boundaries, forced
+collisions, generation reset, allocation failures, output retry and retention.
+C and C++ examples check source-consumer compatibility. Python 3 enables symbol
+parser tests and the production archive audit (`nm` or MSVC `dumpbin`); it is not
+a production dependency.
 
-Use `-DCMAKE_C_FLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer'`
-(and matching CXX flags for examples) in a separate Debug build for sanitizers.
-[Measurement recipe and results](docs/extraction-report.md),
-[provenance/licenses](docs/provenance.md), [migration/follow-ups](docs/migration.md).
+For sanitizers, use a separate Debug build with matching C/CXX flags
+`-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all`,
+`ASAN_OPTIONS=detect_leaks=1:halt_on_error=1` and
+`UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1`. Symbol inventory is skipped for
+instrumented archives. See [provenance/licenses](docs/provenance.md) for source
+pins and third-party notices.
