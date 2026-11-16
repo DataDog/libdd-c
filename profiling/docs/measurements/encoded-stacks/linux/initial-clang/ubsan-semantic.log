@@ -1,0 +1,1 @@
+aggregation: semantics, timestamps, collisions, packed streaming, warmed reuse, three-cycle eviction, spike recovery, churn/compaction and OOM/output failures passed

@@ -1,0 +1,24 @@
+{
+  "source_file_name": "probe.c",
+  "source_text": "int main(void) { return 0; }\n",
+  "compile_command_template": [
+    "<gcc-or-clang>",
+    "-g",
+    "-fsanitize=address,undefined",
+    "-fno-sanitize-recover=all",
+    "probe.c",
+    "-o",
+    "probe-<compiler>"
+  ],
+  "environment": {
+    "ASAN_OPTIONS": "detect_leaks=1:halt_on_error=1:strict_string_checks=1:detect_stack_use_after_return=1",
+    "UBSAN_OPTIONS": "halt_on_error=1:print_stacktrace=1"
+  },
+  "runs_per_compiler": 20,
+  "clang_passed": 14,
+  "clang_failed_with_sigsegv_and_no_output": 6,
+  "gcc_passed": 20,
+  "mmap_rnd_bits": "workspace denied read access",
+  "ld_preload_present": false,
+  "global_aslr_or_sanitizer_settings_changed": false
+}

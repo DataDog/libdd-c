@@ -2,8 +2,10 @@
 
 Run from this worktree. Baseline is
 `7c3bd7ce1301f5cb1ff108d9715d6f32d2f7c1be`.
-These commands use locally installed LLVM 20.1.8 and an independent system Zstd
-decoder (`pkg-config libzstd >= 1.5.5`). No profiler or remote campaign is required.
+The macOS commands use locally installed LLVM 20.1.8 and an independent system
+Zstd decoder (`pkg-config libzstd >= 1.5.5`). The Linux sanitizer commands use
+GCC 11.4 and Clang 16.0.6 with a pinned offline decoder. No profiler or performance
+campaign is required.
 
 ## Normal C11/C++11 tests and consumers (macOS)
 
@@ -62,8 +64,55 @@ UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
 Expected: seven CTests; symbol inventory is deliberately skipped for sanitizer
 builds. ASan+UBSan is blocked locally: an empty program times out with both LLVM
 20 and Apple Clang. Probe commands/options/outcomes are retained in
-`profiling/docs/measurements/encoded-stacks/validation.json`. No remote sanitizer
-run was performed for this patch.
+`profiling/docs/measurements/encoded-stacks/validation.json`. The separate Linux
+run below validates the published source despite these Mac runtime failures.
+
+## Linux ASan+UBSan and optimized UBSan
+
+Validated commit: `9e9b88886edc6cc442bb47b12448ba6e3ecdf657`. The run used an
+isolated source archive on `workspace-fullhost-r1`: Linux x64 / glibc 2.35,
+GCC 11.4.0, Clang 16.0.6 and CMake 3.22.1. No existing checkout was changed.
+Set `ZSTD_TARBALL` to an existing upstream Zstd 1.5.7 release archive; its pinned
+SHA-256 is checked before extracting a private independent decoder copy.
+Run these commands from a checkout containing the validation evidence:
+
+```sh
+ROOT=$(mktemp -d /tmp/libdd-c-encoded-sanitizers.XXXXXX)
+mkdir "$ROOT/source" "$ROOT/decoder" "$ROOT/evidence"
+git archive 9e9b88886edc6cc442bb47b12448ba6e3ecdf657 | tar -x -C "$ROOT/source"
+printf '%s  %s\n' \
+  eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3 \
+  "$ZSTD_TARBALL" | sha256sum -c -
+tar -xzf "$ZSTD_TARBALL" --strip-components=1 -C "$ROOT/decoder"
+python3 profiling/docs/measurements/encoded-stacks/linux/runner.py \
+  "$ROOT" 9e9b88886edc6cc442bb47b12448ba6e3ecdf657
+```
+
+The runner configures separate native C11/C++11 builds with tests, consumers and
+benchmarks enabled and `FETCHCONTENT_FULLY_DISCONNECTED=ON`:
+
+* GCC ASan+UBSan Debug: `-fsanitize=address,undefined`,
+  `-fsanitize-address-use-after-scope`, `-fno-sanitize-recover=all` and
+  `-fno-omit-frame-pointer`.
+* Clang UBSan RelWithDebInfo: `-fsanitize=undefined`,
+  `-fno-sanitize-recover=all` and `-fno-omit-frame-pointer`.
+* `ASAN_OPTIONS=detect_leaks=1:halt_on_error=1:strict_string_checks=1:detect_stack_use_after_return=1`
+  and `UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1`.
+
+Both builds passed seven CTests (symbol inventory intentionally skips sanitizer
+builds), the semantic export and all five 1,000-input benchmark smoke workloads.
+No sanitizer diagnostics or build warnings were reported in those successful
+runs. The exported fixtures are byte-identical to Windows/Mac and pass the
+independent decoder. These smoke results are not performance comparisons.
+
+An initial Clang 16 ASan run failed with intermittent silent segfaults; the same
+options fail in 6/20 empty-program launches, whereas GCC passes 20/20. Preserve
+that evidence under `profiling/docs/measurements/encoded-stacks/linux/initial-clang/`.
+No Clang ASan pass is claimed. GCC validation needed no suppressions, application
+changes, non-PIE flags or ASLR changes. Recorded commands, compiler identities,
+source hashes, logs and fixtures are under
+`profiling/docs/measurements/encoded-stacks/linux/`. Original builds remain at
+`/tmp/libdd-c-encoded-sanitizers.30j0b4` on the workspace.
 
 ## Paired local measurements and independent decode
 

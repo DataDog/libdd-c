@@ -61,7 +61,8 @@
         "run_exit": 0,
         "stderr": ""
       }
-    ]
+    ],
+    "platform": "macOS arm64"
   },
   "independent_decode": {
     "small_pairs": 20,
@@ -91,10 +92,11 @@
     "remote_campaign": false
   },
   "scope": {
-    "commits": false,
-    "pushes": false,
+    "commits": true,
+    "pushes": true,
     "external_comments": false,
-    "windows_run": true
+    "windows_run": true,
+    "linux_sanitizers": true
   },
   "windows": {
     "status": "succeeded",
@@ -123,5 +125,44 @@
     "performance_comparison": false,
     "evidence_directory": "windows",
     "worker_mapping_changed": false
+  },
+  "published_branch": "r1viollet/prof-16455-extract-profile-core",
+  "published_optimization_commit": "9e9b88886edc6cc442bb47b12448ba6e3ecdf657",
+  "linux_sanitizers": {
+    "status": "passed",
+    "source_commit": "9e9b88886edc6cc442bb47b12448ba6e3ecdf657",
+    "system": {
+      "os": "Linux",
+      "kernel": "6.8.0-1069-aws",
+      "architecture": "x86_64",
+      "libc": [
+        "glibc",
+        "2.35"
+      ]
+    },
+    "configurations": {
+      "gcc-asan-ubsan": {
+        "status": "passed",
+        "tests": 7,
+        "cc": "gcc",
+        "cxx": "g++",
+        "build_type": "Debug",
+        "semantic_sha256": "1bff5a40afa1ab836568eee63bbebfb7769f0fd9bc6164974eef54d08bfc33fa"
+      },
+      "ubsan": {
+        "status": "passed",
+        "tests": 7,
+        "cc": "clang",
+        "cxx": "clang++",
+        "build_type": "RelWithDebInfo",
+        "semantic_sha256": "1bff5a40afa1ab836568eee63bbebfb7769f0fd9bc6164974eef54d08bfc33fa"
+      }
+    },
+    "leak_detection": true,
+    "suppressions": false,
+    "independent_semantic_decode": "passed; compressed bytes identical to Windows and macOS",
+    "initial_clang_asan": "failed; empty-program runtime reproduced 6/20 SIGSEGVs; no Clang ASan pass claimed",
+    "evidence_directory": "linux",
+    "performance_comparison": false
   }
 }

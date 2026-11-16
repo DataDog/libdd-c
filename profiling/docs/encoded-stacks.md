@@ -100,15 +100,31 @@ the existing recovery policy; no new retention rule was introduced.
   offline. The Windows semantic fixture is compressed-byte-identical to the Mac
   baseline/candidate and passes independent generated-schema decoding.
   [Windows evidence](measurements/encoded-stacks/windows/validation-result.json).
-* ASan is unavailable locally: an empty `main()` times out after five seconds
-  with both LLVM 20 and Apple Clang ASan+UBSan. UBSan-only runs normally. No ASan
-  pass, remote profiling run or cross-platform performance claim is made.
-  Retained probe evidence: [validation](measurements/encoded-stacks/validation.json).
+* Linux x64 / glibc 2.35: GCC 11.4 ASan+UBSan Debug and Clang 16.0.6
+  optimized UBSan each pass all seven applicable CTests, the semantic export and
+  five benchmark smoke workloads. ASan leak detection, use-after-scope and
+  use-after-return checks are enabled; neither sanitizer recovers from errors.
+  No sanitizer diagnostics or build warnings were reported. Both semantic
+  exports match the Windows/Mac fixture byte-for-byte and decode independently.
+  The pinned independent decoder was reused offline. These are correctness
+  checks, not a Linux performance comparison.
+  [Linux evidence](measurements/encoded-stacks/linux/summary.json).
+* Initial Clang 16 ASan tests had intermittent silent segfaults. An empty Clang
+  ASan program reproduces the failure in 6/20 launches with the same options;
+  GCC's empty program passes 20/20. The failed run/probes are retained in
+  [initial-clang](measurements/encoded-stacks/linux/initial-clang/); no Clang
+  ASan pass is claimed. The successful GCC run uses no sanitizer suppressions,
+  application changes or ASLR changes.
+* ASan remains unavailable on the local Mac: an empty `main()` times out after
+  five seconds with both LLVM 20 and Apple Clang ASan+UBSan. UBSan-only runs
+  normally. No remote profiling run or cross-platform performance claim is made.
+  Retained Mac probe evidence: [validation](measurements/encoded-stacks/validation.json).
 
 ## Measurement method
 
-Baseline: `7c3bd7ce1301f5cb1ff108d9715d6f32d2f7c1be`. Candidate: this uncommitted
-patch, with SHA-256 inputs recorded in [metadata](measurements/encoded-stacks/capped/metadata.json).
+Baseline: `7c3bd7ce1301f5cb1ff108d9715d6f32d2f7c1be`. Candidate production
+inputs were committed in `9e9b88886edc6cc442bb47b12448ba6e3ecdf657`, with SHA-256
+inputs recorded in [metadata](measurements/encoded-stacks/capped/metadata.json).
 Apple M4 Max, macOS 26.7.2 arm64, LLVM 20.1.8, Release `-O3 -g -DNDEBUG`, C11
 PIC/hidden library and C++11 POSIX driver. Both core objects contain DWARF debug
 information. No profiler was run or downloaded. Desktop scheduling/CPU placement
@@ -249,5 +265,6 @@ input/compiler/binary hashes and independent-decode evidence. Full-size compress
 profiles are retained outside the checkout in
 `/tmp/libdd-c-stack-cache/capped-build/full-validation/`; their hashes and decoded
 checks are in `full-profile-decode.txt`. Regenerate them with the runner's
-`--validation-samples 100000` option. No commit, push, PR or external comment was
-made for this work.
+`--validation-samples 100000` option. Signed commit `9e9b888` is published on
+`r1viollet/prof-16455-extract-profile-core`, updating the existing draft PR.
+No new PR or external comment was created.

@@ -1,0 +1,2 @@
+mode,samples,ingest_ms,serialize_ms,lifecycle_ms,ingest_cpu_ms,serialize_cpu_ms,lifecycle_cpu_ms,core_allocations,core_initial,core_peak,core_before_flush,core_after_reset,output_capacity,compressed_bytes,process_peak_bytes,retention
+recovery,1000,8.997036,11.613322,12.010973,9.006000,11.627000,12.022000,10,1547156,1895596,1780788,1780788,10556,19271,17956864,1830060;1830060;1830060;1780788;1780788;1780788

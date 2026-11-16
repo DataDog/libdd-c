@@ -1,0 +1,19 @@
+Consolidate compiler generated dependencies of target ddc_profiling_collisions
+Consolidate compiler generated dependencies of target ddc_profiling
+Scanning dependencies of target libzstd_static
+Consolidate compiler generated dependencies of target libzstd_static
+[  8%] Built target ddc_profiling_collisions
+[ 16%] Built target ddc_profiling
+[ 80%] Built target libzstd_static
+Consolidate compiler generated dependencies of target ddc_profiling_stack_encoding
+Consolidate compiler generated dependencies of target ddc_profile_example_c
+Consolidate compiler generated dependencies of target ddc_profiling_bench
+[ 83%] Built target ddc_profile_example_c
+Consolidate compiler generated dependencies of target ddc_profile_example_cpp
+[ 86%] Built target ddc_profiling_stack_encoding
+[ 90%] Built target ddc_profiling_bench
+Consolidate compiler generated dependencies of target ddc_profiling_test_normal
+[ 93%] Built target ddc_profile_example_cpp
+Consolidate compiler generated dependencies of target ddc_profiling_test_collisions
+[ 96%] Built target ddc_profiling_test_normal
+[100%] Built target ddc_profiling_test_collisions

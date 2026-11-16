@@ -1,0 +1,226 @@
+{
+  "source_commit": "9e9b88886edc6cc442bb47b12448ba6e3ecdf657",
+  "source_root": "/tmp/libdd-c-encoded-sanitizers.30j0b4/source",
+  "system": {
+    "os": "Linux",
+    "kernel": "6.8.0-1069-aws",
+    "architecture": "x86_64",
+    "libc": [
+      "glibc",
+      "2.35"
+    ]
+  },
+  "compiler": "Ubuntu clang version 16.0.6 (++20231112100510+7cbf1a259152-1~exp1~20231112100554.106)\nTarget: x86_64-pc-linux-gnu\nThread model: posix\nInstalledDir: /usr/bin",
+  "cmake": "cmake version 3.22.1",
+  "sanitizer_environment": {
+    "ASAN_OPTIONS": "detect_leaks=1:halt_on_error=1:strict_string_checks=1:detect_stack_use_after_return=1",
+    "UBSAN_OPTIONS": "halt_on_error=1:print_stacktrace=1"
+  },
+  "decoder": {
+    "version": "1.5.7",
+    "offline": true,
+    "source": "/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder",
+    "archive_sha256": "eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3"
+  },
+  "source_sha256": {
+    "profiling/src/profile_aggregation.c": "1eba16ce07718f3547fb3e2484a13ff1c237a79e5022d23340e1414c08bebf58",
+    "profiling/include/ddc/profiling.h": "94584d0fdbe1904dad9b1a2592a83aa90078e50bfa4ba92569c4f51096aee229",
+    "profiling/CMakeLists.txt": "65edf9442aa34b97e90f6ea48d114596f3872844d0a2e4fed0dde6468d1ec05a",
+    "profiling/tests/test.c": "6373f0257110a8bce6349fe0684abce9026738f3ee2a5523160f3694ac5f8ca8",
+    "profiling/tests/stack_encoding.c": "d19719ff8c69d53019bc34fb2b468001d44b0c80bd9d2da47a7c76af1a6afa34",
+    "profiling/tests/bench.cpp": "a75304b87fb06c6ef68d91b858937659567c31259c82f72307e0517a932423bc"
+  },
+  "configurations": {
+    "asan-ubsan": {
+      "build_type": "Debug",
+      "steps": [
+        {
+          "command": [
+            "cmake",
+            "-S",
+            "/tmp/libdd-c-encoded-sanitizers.30j0b4/source",
+            "-B",
+            "/tmp/libdd-c-encoded-sanitizers.30j0b4/build-asan-ubsan",
+            "-G",
+            "Unix Makefiles",
+            "-DCMAKE_C_COMPILER=/usr/bin/clang",
+            "-DCMAKE_CXX_COMPILER=/usr/bin/clang++",
+            "-DCMAKE_C_STANDARD=11",
+            "-DCMAKE_C_EXTENSIONS=OFF",
+            "-DCMAKE_CXX_STANDARD=11",
+            "-DCMAKE_CXX_EXTENSIONS=OFF",
+            "-DCMAKE_BUILD_TYPE=Debug",
+            "-DCMAKE_C_FLAGS=-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -fsanitize-address-use-after-scope",
+            "-DCMAKE_CXX_FLAGS=-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -fsanitize-address-use-after-scope",
+            "-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address,undefined",
+            "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
+            "-DDDC_PROFILING_BUILD_TESTS=ON",
+            "-DDDC_PROFILING_BUILD_EXAMPLES=ON",
+            "-DDDC_PROFILING_BUILD_BENCHMARKS=ON",
+            "-DFETCHCONTENT_FULLY_DISCONNECTED=ON",
+            "-DFETCHCONTENT_SOURCE_DIR_DDC_TEST_ZSTD=/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder"
+          ],
+          "exit_code": 0,
+          "duration_seconds": 6.654,
+          "log": "asan-ubsan-configure.log"
+        },
+        {
+          "command": [
+            "cmake",
+            "--build",
+            "/tmp/libdd-c-encoded-sanitizers.30j0b4/build-asan-ubsan",
+            "--parallel",
+            "4"
+          ],
+          "exit_code": 0,
+          "duration_seconds": 8.146,
+          "log": "asan-ubsan-build.log"
+        },
+        {
+          "command": [
+            "ctest",
+            "--test-dir",
+            "/tmp/libdd-c-encoded-sanitizers.30j0b4/build-asan-ubsan",
+            "--output-on-failure",
+            "--timeout",
+            "180"
+          ],
+          "exit_code": 8,
+          "duration_seconds": 10.642,
+          "log": "asan-ubsan-ctest.log"
+        }
+      ],
+      "status": "failed"
+    },
+    "ubsan": {
+      "build_type": "RelWithDebInfo",
+      "steps": [
+        {
+          "command": [
+            "cmake",
+            "-S",
+            "/tmp/libdd-c-encoded-sanitizers.30j0b4/source",
+            "-B",
+            "/tmp/libdd-c-encoded-sanitizers.30j0b4/build-ubsan",
+            "-G",
+            "Unix Makefiles",
+            "-DCMAKE_C_COMPILER=/usr/bin/clang",
+            "-DCMAKE_CXX_COMPILER=/usr/bin/clang++",
+            "-DCMAKE_C_STANDARD=11",
+            "-DCMAKE_C_EXTENSIONS=OFF",
+            "-DCMAKE_CXX_STANDARD=11",
+            "-DCMAKE_CXX_EXTENSIONS=OFF",
+            "-DCMAKE_BUILD_TYPE=RelWithDebInfo",
+            "-DCMAKE_C_FLAGS=-fsanitize=undefined -fno-sanitize-recover=all -fno-omit-frame-pointer",
+            "-DCMAKE_CXX_FLAGS=-fsanitize=undefined -fno-sanitize-recover=all -fno-omit-frame-pointer",
+            "-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=undefined",
+            "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
+            "-DDDC_PROFILING_BUILD_TESTS=ON",
+            "-DDDC_PROFILING_BUILD_EXAMPLES=ON",
+            "-DDDC_PROFILING_BUILD_BENCHMARKS=ON",
+            "-DFETCHCONTENT_FULLY_DISCONNECTED=ON",
+            "-DFETCHCONTENT_SOURCE_DIR_DDC_TEST_ZSTD=/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder"
+          ],
+          "exit_code": 0,
+          "duration_seconds": 4.686,
+          "log": "ubsan-configure.log"
+        },
+        {
+          "command": [
+            "cmake",
+            "--build",
+            "/tmp/libdd-c-encoded-sanitizers.30j0b4/build-ubsan",
+            "--parallel",
+            "4"
+          ],
+          "exit_code": 0,
+          "duration_seconds": 21.795,
+          "log": "ubsan-build.log"
+        },
+        {
+          "command": [
+            "ctest",
+            "--test-dir",
+            "/tmp/libdd-c-encoded-sanitizers.30j0b4/build-ubsan",
+            "--output-on-failure",
+            "--timeout",
+            "180"
+          ],
+          "exit_code": 0,
+          "duration_seconds": 1.888,
+          "log": "ubsan-ctest.log"
+        },
+        {
+          "command": [
+            "/tmp/libdd-c-encoded-sanitizers.30j0b4/build-ubsan/profiling/ddc_profiling_test_normal",
+            "/tmp/libdd-c-encoded-sanitizers.30j0b4/evidence/ubsan-semantic.pprof.zst"
+          ],
+          "exit_code": 0,
+          "duration_seconds": 1.222,
+          "log": "ubsan-semantic.log"
+        },
+        {
+          "command": [
+            "/tmp/libdd-c-encoded-sanitizers.30j0b4/build-ubsan/profiling/ddc_profiling_bench",
+            "repeated",
+            "1000"
+          ],
+          "exit_code": 0,
+          "duration_seconds": 0.005,
+          "log": "ubsan-smoke-repeated.csv"
+        },
+        {
+          "command": [
+            "/tmp/libdd-c-encoded-sanitizers.30j0b4/build-ubsan/profiling/ddc_profiling_bench",
+            "unique",
+            "1000"
+          ],
+          "exit_code": 0,
+          "duration_seconds": 0.006,
+          "log": "ubsan-smoke-unique.csv"
+        },
+        {
+          "command": [
+            "/tmp/libdd-c-encoded-sanitizers.30j0b4/build-ubsan/profiling/ddc_profiling_bench",
+            "deep",
+            "1000"
+          ],
+          "exit_code": 0,
+          "duration_seconds": 0.005,
+          "log": "ubsan-smoke-deep.csv"
+        },
+        {
+          "command": [
+            "/tmp/libdd-c-encoded-sanitizers.30j0b4/build-ubsan/profiling/ddc_profiling_bench",
+            "labels",
+            "1000"
+          ],
+          "exit_code": 0,
+          "duration_seconds": 0.005,
+          "log": "ubsan-smoke-labels.csv"
+        },
+        {
+          "command": [
+            "/tmp/libdd-c-encoded-sanitizers.30j0b4/build-ubsan/profiling/ddc_profiling_bench",
+            "recovery",
+            "1000"
+          ],
+          "exit_code": 0,
+          "duration_seconds": 0.006,
+          "log": "ubsan-smoke-recovery.csv"
+        }
+      ],
+      "tests": [
+        "ddc_profiling_comparison_runner",
+        "ddc_profiling_symbol_parser",
+        "ddc_profiling_stack_encoding",
+        "ddc_profiling_normal",
+        "ddc_profiling_collisions",
+        "ddc_profile_consumer_c",
+        "ddc_profile_consumer_cpp"
+      ],
+      "semantic_sha256": "1bff5a40afa1ab836568eee63bbebfb7769f0fd9bc6164974eef54d08bfc33fa",
+      "status": "passed"
+    }
+  }
+}

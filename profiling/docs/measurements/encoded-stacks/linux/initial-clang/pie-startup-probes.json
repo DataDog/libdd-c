@@ -1,0 +1,166 @@
+{
+  "clang": [
+    {
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "exit_code": -11,
+      "output": ""
+    },
+    {
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "exit_code": -11,
+      "output": ""
+    },
+    {
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "exit_code": -11,
+      "output": ""
+    },
+    {
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "exit_code": -11,
+      "output": ""
+    },
+    {
+      "exit_code": -11,
+      "output": ""
+    },
+    {
+      "exit_code": -11,
+      "output": ""
+    },
+    {
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "exit_code": 0,
+      "output": ""
+    }
+  ],
+  "gcc": [
+    {
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "exit_code": 0,
+      "output": ""
+    },
+    {
+      "exit_code": 0,
+      "output": ""
+    }
+  ]
+}

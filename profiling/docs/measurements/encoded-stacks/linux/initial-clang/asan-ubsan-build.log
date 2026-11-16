@@ -1,0 +1,71 @@
+Scanning dependencies of target libzstd_static
+[  1%] Building C object profiling/CMakeFiles/ddc_profiling.dir/src/profile_aggregation.c.o
+[  3%] Building C object profiling/CMakeFiles/ddc_profiling_collisions.dir/src/profile_aggregation.c.o
+[  4%] Building C object profiling/CMakeFiles/ddc_profiling.dir/vendor/pb_common.c.o
+[  6%] Building C object _deps/ddc_test_zstd-build/lib/CMakeFiles/libzstd_static.dir/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder/lib/common/debug.c.o
+[  8%] Building C object _deps/ddc_test_zstd-build/lib/CMakeFiles/libzstd_static.dir/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder/lib/common/entropy_common.c.o
+[  9%] Building C object profiling/CMakeFiles/ddc_profiling.dir/vendor/pb_encode.c.o
+[ 11%] Building C object _deps/ddc_test_zstd-build/lib/CMakeFiles/libzstd_static.dir/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder/lib/common/error_private.c.o
+[ 13%] Building C object profiling/CMakeFiles/ddc_profiling.dir/vendor/zstd.c.o
+[ 14%] Building C object _deps/ddc_test_zstd-build/lib/CMakeFiles/libzstd_static.dir/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder/lib/common/fse_decompress.c.o
+[ 16%] Building C object profiling/CMakeFiles/ddc_profiling_collisions.dir/vendor/pb_common.c.o
+[ 18%] Building C object profiling/CMakeFiles/ddc_profiling_collisions.dir/vendor/pb_encode.c.o
+[ 19%] Building C object _deps/ddc_test_zstd-build/lib/CMakeFiles/libzstd_static.dir/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder/lib/common/pool.c.o
+[ 21%] Building C object profiling/CMakeFiles/ddc_profiling_collisions.dir/vendor/zstd.c.o
+[ 22%] Building C object _deps/ddc_test_zstd-build/lib/CMakeFiles/libzstd_static.dir/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder/lib/common/threading.c.o
+[ 24%] Building C object _deps/ddc_test_zstd-build/lib/CMakeFiles/libzstd_static.dir/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder/lib/common/xxhash.c.o
+[ 26%] Building C object _deps/ddc_test_zstd-build/lib/CMakeFiles/libzstd_static.dir/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder/lib/common/zstd_common.c.o
+[ 27%] Building C object _deps/ddc_test_zstd-build/lib/CMakeFiles/libzstd_static.dir/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder/lib/compress/fse_compress.c.o
+[ 29%] Building C object _deps/ddc_test_zstd-build/lib/CMakeFiles/libzstd_static.dir/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder/lib/compress/hist.c.o
+[ 31%] Building C object _deps/ddc_test_zstd-build/lib/CMakeFiles/libzstd_static.dir/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder/lib/compress/huf_compress.c.o
+[ 32%] Building C object _deps/ddc_test_zstd-build/lib/CMakeFiles/libzstd_static.dir/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder/lib/compress/zstd_compress.c.o
+[ 34%] Linking C static library libddc_profiling.a
+[ 34%] Built target ddc_profiling
+[ 36%] Building C object _deps/ddc_test_zstd-build/lib/CMakeFiles/libzstd_static.dir/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder/lib/compress/zstd_compress_literals.c.o
+[ 37%] Building C object _deps/ddc_test_zstd-build/lib/CMakeFiles/libzstd_static.dir/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder/lib/compress/zstd_compress_sequences.c.o
+[ 39%] Building C object _deps/ddc_test_zstd-build/lib/CMakeFiles/libzstd_static.dir/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder/lib/compress/zstd_compress_superblock.c.o
+[ 40%] Linking C static library libddc_profiling_collisions.a
+[ 42%] Building C object _deps/ddc_test_zstd-build/lib/CMakeFiles/libzstd_static.dir/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder/lib/compress/zstd_double_fast.c.o
+[ 42%] Built target ddc_profiling_collisions
+[ 44%] Building C object profiling/CMakeFiles/ddc_profiling_stack_encoding.dir/tests/stack_encoding.c.o
+[ 45%] Building C object _deps/ddc_test_zstd-build/lib/CMakeFiles/libzstd_static.dir/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder/lib/compress/zstd_fast.c.o
+[ 47%] Building C object _deps/ddc_test_zstd-build/lib/CMakeFiles/libzstd_static.dir/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder/lib/compress/zstd_lazy.c.o
+[ 49%] Linking C executable ddc_profiling_stack_encoding
+[ 50%] Building C object _deps/ddc_test_zstd-build/lib/CMakeFiles/libzstd_static.dir/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder/lib/compress/zstd_ldm.c.o
+[ 52%] Building C object _deps/ddc_test_zstd-build/lib/CMakeFiles/libzstd_static.dir/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder/lib/compress/zstd_opt.c.o
+[ 52%] Built target ddc_profiling_stack_encoding
+[ 54%] Building CXX object profiling/CMakeFiles/ddc_profiling_bench.dir/tests/bench.cpp.o
+[ 55%] Building C object _deps/ddc_test_zstd-build/lib/CMakeFiles/libzstd_static.dir/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder/lib/compress/zstd_preSplit.c.o
+[ 57%] Building C object _deps/ddc_test_zstd-build/lib/CMakeFiles/libzstd_static.dir/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder/lib/compress/zstdmt_compress.c.o
+[ 59%] Linking CXX executable ddc_profiling_bench
+[ 60%] Building C object _deps/ddc_test_zstd-build/lib/CMakeFiles/libzstd_static.dir/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder/lib/decompress/huf_decompress.c.o
+[ 62%] Building C object _deps/ddc_test_zstd-build/lib/CMakeFiles/libzstd_static.dir/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder/lib/decompress/zstd_ddict.c.o
+[ 62%] Built target ddc_profiling_bench
+[ 63%] Building C object profiling/examples/CMakeFiles/ddc_profile_example_c.dir/profile.c.o
+[ 65%] Building CXX object profiling/examples/CMakeFiles/ddc_profile_example_cpp.dir/profile.cpp.o
+[ 67%] Linking C executable ddc_profile_example_c
+[ 67%] Built target ddc_profile_example_c
+[ 68%] Building C object _deps/ddc_test_zstd-build/lib/CMakeFiles/libzstd_static.dir/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder/lib/decompress/zstd_decompress.c.o
+[ 70%] Linking CXX executable ddc_profile_example_cpp
+[ 70%] Built target ddc_profile_example_cpp
+[ 72%] Building C object _deps/ddc_test_zstd-build/lib/CMakeFiles/libzstd_static.dir/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder/lib/decompress/zstd_decompress_block.c.o
+[ 73%] Building ASM object _deps/ddc_test_zstd-build/lib/CMakeFiles/libzstd_static.dir/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder/lib/decompress/huf_decompress_amd64.S.o
+[ 75%] Building C object _deps/ddc_test_zstd-build/lib/CMakeFiles/libzstd_static.dir/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder/lib/dictBuilder/cover.c.o
+[ 77%] Building C object _deps/ddc_test_zstd-build/lib/CMakeFiles/libzstd_static.dir/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder/lib/dictBuilder/divsufsort.c.o
+[ 78%] Building C object _deps/ddc_test_zstd-build/lib/CMakeFiles/libzstd_static.dir/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder/lib/dictBuilder/fastcover.c.o
+[ 80%] Building C object _deps/ddc_test_zstd-build/lib/CMakeFiles/libzstd_static.dir/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder/lib/dictBuilder/zdict.c.o
+[ 81%] Building C object _deps/ddc_test_zstd-build/lib/CMakeFiles/libzstd_static.dir/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder/lib/legacy/zstd_v01.c.o
+[ 83%] Building C object _deps/ddc_test_zstd-build/lib/CMakeFiles/libzstd_static.dir/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder/lib/legacy/zstd_v02.c.o
+[ 85%] Building C object _deps/ddc_test_zstd-build/lib/CMakeFiles/libzstd_static.dir/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder/lib/legacy/zstd_v03.c.o
+[ 86%] Building C object _deps/ddc_test_zstd-build/lib/CMakeFiles/libzstd_static.dir/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder/lib/legacy/zstd_v04.c.o
+[ 88%] Building C object _deps/ddc_test_zstd-build/lib/CMakeFiles/libzstd_static.dir/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder/lib/legacy/zstd_v05.c.o
+[ 90%] Building C object _deps/ddc_test_zstd-build/lib/CMakeFiles/libzstd_static.dir/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder/lib/legacy/zstd_v06.c.o
+[ 91%] Building C object _deps/ddc_test_zstd-build/lib/CMakeFiles/libzstd_static.dir/tmp/libdd-c-encoded-sanitizers.30j0b4/decoder/lib/legacy/zstd_v07.c.o
+[ 93%] Linking C static library libzstd.a
+[ 93%] Built target libzstd_static
+[ 95%] Building C object profiling/CMakeFiles/ddc_profiling_test_normal.dir/tests/test.c.o
+[ 96%] Building C object profiling/CMakeFiles/ddc_profiling_test_collisions.dir/tests/test.c.o
+[ 98%] Linking C executable ddc_profiling_test_collisions
+[100%] Linking C executable ddc_profiling_test_normal
+[100%] Built target ddc_profiling_test_collisions
+[100%] Built target ddc_profiling_test_normal

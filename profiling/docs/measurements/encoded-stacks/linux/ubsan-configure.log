@@ -1,0 +1,8 @@
+-- ZSTD VERSION: 1.5.7
+-- CMAKE_INSTALL_PREFIX: /usr/local
+-- CMAKE_INSTALL_LIBDIR: lib
+-- ZSTD_LEGACY_SUPPORT defined!
+-- ZSTD_MULTITHREAD_SUPPORT is enabled
+-- Configuring done
+-- Generating done
+-- Build files have been written to: /tmp/libdd-c-encoded-sanitizers.30j0b4/build-ubsan
