@@ -69,14 +69,32 @@ All functions return `ddc_profile_status` except destroy.
    promise immutable internal state or constant total profile memory.
 5. **Reset** discards observations and invalidates **all** IDs while retaining
    configuration, compression workspace and reusable normal capacity. Reintern
-   metadata for the new generation. String contents are privately cached and
-   evicted after three consecutive completed exports without use. Only reset
-   after any successful serialization commits one export cycle; failed-only
-   serialization/reset does not age strings. Repeated output and retries do not
-   add cycles. A prior successful output still commits if a later retry fails.
-   Reset itself allocates nothing. Generation exhaustion returns LIMIT without
-   resetting. This is a serialization commit, not an HTTP acknowledgement.
-6. **Destroy** releases all owned storage. NULL is allowed.
+   metadata for the new generation. All string contents remain cached until
+   explicitly cleared or the instance is destroyed, regardless of serialization
+   success. Reset itself allocates nothing. Generation exhaustion returns LIMIT
+   without resetting. Exceptional non-string spare capacity is eventually released.
+6. **Clear strings** with `ddc_profile_clear_strings` when the caller chooses to
+   reclaim retained string memory. Call after create or reset, before interning
+   metadata or serializing. It releases the string table and all string payloads
+   without allocating, while preserving configuration, compression workspace and
+   other working storage. A NULL instance or current-generation metadata/samples
+   returns INVALID without changes. Repeated clearing of an empty instance is OK.
+   Subsequent interning creates fresh string storage with the instance's allocator.
+7. **Destroy** releases all owned storage. NULL is allowed.
+
+For example, an SDK can choose to clear retained strings every N profiles:
+
+```c
+status = ddc_profile_reset(profile);
+if (status == DDC_PROFILE_OK && clear_retained_strings)
+  status = ddc_profile_clear_strings(profile);
+/* Check status, then reintern metadata for the next profile. */
+```
+
+String retention is not automatically bounded. High-cardinality workloads should
+choose an explicit clearing schedule; a profile-count schedule limits retention
+age, not peak bytes. Clearing makes future string misses allocate again but does
+not require recreating the profiler or its compression workspace.
 
 IDs are instance/generation-scoped, not globally unique. Wrong-kind and stale
 IDs are rejected; cross-instance IDs are forbidden and may numerically alias.
@@ -125,7 +143,8 @@ ctest --test-dir /tmp/ddc-test --output-on-failure
 ```
 
 Tests cover aggregation, timestamp presence, depth/encoding boundaries, forced
-collisions, generation reset, allocation failures, output retry and retention.
+collisions, generation reset, allocation failures, output retry, string retention
+and explicit clearing.
 C and C++ examples check source-consumer compatibility. Python 3 enables symbol
 parser tests and the production archive audit (`nm` or MSVC `dumpbin`); it is not
 a production dependency.

@@ -630,123 +630,129 @@ static void string_cycles(void) {
   buffer b = {0};
   export_reset(p, &b);
   size_t retained = a.live;
-  /* No completed output: even many failed serializations/resets cannot age. */
-  for (int i = 0; i < 5; i++) {
-    b.fail = 1;
-    CHECK(ddc_profile_serialize(p, 0, 1, sink, &b) == DDC_PROFILE_OUTPUT);
+  for (int i = 0; i < 12; i++) {
+    if (i % 3) {
+      b.n = 0;
+      b.fail = i % 3 == 1;
+      CHECK(
+          ddc_profile_serialize(p, 0, 1, sink, &b) ==
+          (b.fail ? DDC_PROFILE_OUTPUT : DDC_PROFILE_OK)
+      );
+      if (!b.fail) {
+        b.n = 0;
+        OK(ddc_profile_serialize(p, 0, 1, sink, &b));
+      }
+    }
     size_t calls = a.calls;
     OK(ddc_profile_reset(p));
     CHECK(a.calls == calls && a.live == retained);
   }
   b.fail = 0;
-  /* An unused cached string is NOT emitted by an empty current profile. */
+  /* Retained strings are emitted only when interned in the current generation. */
   b.n = 0;
   OK(ddc_profile_serialize(p, 0, 1, sink, &b));
   uint8_t *storage;
   view v = decode(&b, &storage);
   CHECK(fields(v, 6) == 4 && fields(v, 2) == 0);
   free(storage);
-  for (int i = 0; i < 5; i++) {
-    b.n = 0;
-    OK(ddc_profile_serialize(p, 0, 1, sink, &b));
-  }
-  OK(ddc_profile_reset(p)); /* only one unused cycle */
-  CHECK(a.live == retained);
-  export_reset(p, &b); /* two unused cycles */
-  CHECK(a.live == retained);
+  OK(ddc_profile_reset(p));
   size_t calls = a.calls;
+  a.fail = calls + 1;
   OK(ddc_profile_intern_string(p, payload, sizeof(payload), &id));
   CHECK(a.calls == calls && id != old);
+  a.fail = 0;
   ddc_profile_function stale = {old, 0, 0, 0};
   CHECK(ddc_profile_intern_function(p, &stale, &old) == DDC_PROFILE_INVALID);
-  export_reset(p, &b); /* successful reuse restarts age */
-  for (int i = 0; i < 2; i++) {
-    export_reset(p, &b);
-    CHECK(a.live == retained);
-  }
-  export_reset(p, &b);
-  CHECK(a.live + sizeof(payload) < retained); /* REAL payload was freed */
-  calls = a.calls;
-  OK(ddc_profile_intern_string(p, payload, sizeof(payload), &id));
-  CHECK(a.calls > calls);
-  export_reset(p, &b);
-  /* Success then failed output: only previously emitted strings are used. */
-  b.n = 0;
-  OK(ddc_profile_serialize(p, 0, 1, sink, &b));
-  OK(ddc_profile_intern_string(p, payload, sizeof(payload), &id));
-  b.fail = 1;
-  CHECK(ddc_profile_serialize(p, 0, 1, sink, &b) == DDC_PROFILE_OUTPUT);
-  OK(ddc_profile_reset(p));
-  b.fail = 0;
-  retained = a.live;
-  export_reset(p, &b);
-  CHECK(a.live == retained);
-  export_reset(p, &b); /* failed-only reference did not restart age */
-  CHECK(a.live + sizeof(payload) < retained);
   ddc_profile_destroy(p);
   CHECK(a.live == 0);
   free(b.bytes);
 }
-static void churn_and_compaction(void) {
-  /* Initial 160 KiB of mixed strings leaves ten sparse retained blocks.
-   * Sweep every allocation in maintenance and its successful path. */
-  for (size_t failure = 0; failure < 5; failure++) {
-    allocation a = {0};
-    ddc_profile_allocator allocator = {&a, test_alloc, test_free};
-    ddc_profile_value_type type = {
-        {"cpu", sizeof("cpu") - 1}, {"ns", sizeof("ns") - 1}
-    };
-    ddc_profile *p = NULL;
-    OK(ddc_profile_create(&type, 1, 1, &allocator, &p));
-    char payload[1000];
-    ddc_profile_id id;
-    for (int i = 0; i < 160; i++) {
-      memset(payload, 'a' + i % 26, sizeof(payload));
-      memcpy(payload, &i, sizeof(i));
-      OK(ddc_profile_intern_string(p, payload, sizeof(payload), &id));
+static void clear_strings(void) {
+  allocation a = {0};
+  ddc_profile_allocator allocator = {&a, test_alloc, test_free};
+  ddc_profile_value_type types[] = {{{"cpu", 3}, {"ns", 2}}, {{"wall", 4}, {"ns", 2}}};
+  ddc_profile *p = NULL;
+  OK(ddc_profile_create(types, 2, 7, &allocator, &p));
+  CHECK(ddc_profile_clear_strings(NULL) == DDC_PROFILE_INVALID);
+  size_t calls = a.calls, frees = a.frees, live = a.live;
+  OK(ddc_profile_clear_strings(p));
+  CHECK(a.calls == calls && a.frees > frees && a.live < live);
+  frees = a.frees;
+  live = a.live;
+  OK(ddc_profile_clear_strings(p));
+  CHECK(a.calls == calls && a.frees == frees && a.live == live);
+  char payload[70000];
+  memset(payload, 'x', sizeof(payload));
+  ddc_profile_id id;
+  OK(ddc_profile_intern_string(p, payload, sizeof(payload), &id));
+  calls = a.calls;
+  frees = a.frees;
+  live = a.live;
+  CHECK(ddc_profile_clear_strings(p) == DDC_PROFILE_INVALID);
+  CHECK(a.calls == calls && a.frees == frees && a.live == live);
+  OK(ddc_profile_reset(p));
+  normal_profile(p);
+  ddc_profile_id old = str(p, "stable-symbol");
+  buffer before = {0}, after = {0}, failed = {0};
+  OK(ddc_profile_serialize(p, 0, 1, sink, &before));
+  calls = a.calls;
+  frees = a.frees;
+  live = a.live;
+  CHECK(ddc_profile_clear_strings(p) == DDC_PROFILE_INVALID);
+  CHECK(a.calls == calls && a.frees == frees && a.live == live);
+  failed.fail = 1;
+  CHECK(ddc_profile_serialize(p, 0, 1, sink, &failed) == DDC_PROFILE_OUTPUT);
+  CHECK(ddc_profile_clear_strings(p) == DDC_PROFILE_INVALID);
+  OK(ddc_profile_serialize(p, 0, 1, sink, &after));
+  CHECK(before.n == after.n && !memcmp(before.bytes, after.bytes, before.n));
+  OK(ddc_profile_reset(p));
+  calls = a.calls;
+  live = a.live;
+  a.fail = calls + 1;
+  OK(ddc_profile_clear_strings(p));
+  CHECK(a.calls == calls && a.live + sizeof(payload) < live);
+  size_t cleared = a.live;
+  OK(ddc_profile_clear_strings(p));
+  CHECK(a.calls == calls && a.live == cleared);
+  size_t sites = 0;
+  for (size_t failure = 0; failure <= sites; failure++) {
+    size_t start = a.calls;
+    a.fail = failure ? start + failure : 0;
+    id = UINT64_MAX;
+    ddc_profile_status status = ddc_profile_intern_string(p, "retry", 5, &id);
+    if (!failure) {
+      CHECK(status == DDC_PROFILE_OK);
+      sites = a.calls - start;
+      CHECK(sites > 0);
+    } else {
+      CHECK(status == DDC_PROFILE_NOMEM && id == UINT64_MAX);
+      a.fail = 0;
+      OK(ddc_profile_intern_string(p, "retry", 5, &id));
     }
-    buffer b = {0};
-    export_reset(p, &b);
-    for (int cycle = 0; cycle < 3; cycle++) {
-      for (int i = 0; i < 160; i += 16) {
-        memset(payload, 'a' + i % 26, sizeof(payload));
-        memcpy(payload, &i, sizeof(i));
-        OK(ddc_profile_intern_string(p, payload, sizeof(payload), &id));
-      }
-      export_reset(p, &b);
-    }
-    size_t sparse = a.live;
-    a.fail = failure ? a.calls + failure : 0;
-    /* A retained hit works even if optional maintenance cannot allocate. */
-    memset(payload, 'a', sizeof(payload));
-    memset(payload, 0, sizeof(int));
-    OK(ddc_profile_intern_string(p, payload, sizeof(payload), &id));
-    a.fail = 0;
-    for (int cycle = 0; cycle < 2; cycle++) {
-      for (int i = 0; i < 160; i += 16) {
-        memset(payload, 'a' + i % 26, sizeof(payload));
-        memcpy(payload, &i, sizeof(i));
-        OK(ddc_profile_intern_string(p, payload, sizeof(payload), &id));
-      }
-      export_reset(p, &b);
-    }
-    CHECK(a.live + 100000 < sparse); /* successful retry reclaimed holes */
-    size_t compact = a.live;
-    for (int cycle = 0; cycle < 20; cycle++) {
-      str(p, "stable");
-      for (int i = 0; i < 64; i++) {
-        int unique = 10000 + 64 * cycle + i;
-        memset(payload, 'z', sizeof(payload));
-        memcpy(payload, &unique, sizeof(unique));
-        OK(ddc_profile_intern_string(p, payload, sizeof(payload), &id));
-      }
-      export_reset(p, &b);
-      CHECK(a.live < compact + 400000);
-    }
-    ddc_profile_destroy(p);
-    CHECK(a.live == 0);
-    free(b.bytes);
+    OK(ddc_profile_reset(p));
+    calls = a.calls;
+    OK(ddc_profile_clear_strings(p));
+    CHECK(a.calls == calls && a.live == cleared);
   }
+  for (int cycle = 0; cycle < 3; cycle++) {
+    normal_profile(p);
+    ddc_profile_function stale = {old, 0, 0, 0};
+    CHECK(ddc_profile_intern_function(p, &stale, &id) == DDC_PROFILE_INVALID);
+    after.n = 0;
+    calls = a.calls;
+    OK(ddc_profile_serialize(p, 0, 1, sink, &after));
+    CHECK(a.calls == calls);
+    CHECK(before.n == after.n && !memcmp(before.bytes, after.bytes, before.n));
+    OK(ddc_profile_reset(p));
+    calls = a.calls;
+    OK(ddc_profile_clear_strings(p));
+    CHECK(a.calls == calls && a.live == cleared);
+  }
+  ddc_profile_destroy(p);
+  CHECK(a.live == 0);
+  free(before.bytes);
+  free(after.bytes);
+  free(failed.bytes);
 }
 #ifndef DDC_PROFILE_TEST_COLLISIONS
 static void check_numeric_sums(buffer *b, size_t expected) {
@@ -1207,7 +1213,7 @@ int main(int argc, char **argv) {
   sized_definitions();
   warmed_cycles_and_spike();
   string_cycles();
-  churn_and_compaction();
+  clear_strings();
   semantics(argc > 1 ? argv[1] : NULL);
   packed_stacks();
   boundaries();
@@ -1217,7 +1223,7 @@ int main(int argc, char **argv) {
   warmed_record_and_negative_saturation();
   puts(
       "aggregation: semantics, timestamps, collisions, packed streaming, warmed reuse, "
-      "three-cycle eviction, spike recovery, churn/compaction and OOM/output failures "
+      "explicit string clearing, spike recovery and OOM/output failures "
       "passed"
   );
   return 0;

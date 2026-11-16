@@ -9,6 +9,7 @@ import subprocess
 
 PUBLIC = {
     "ddc_profile_create", "ddc_profile_destroy", "ddc_profile_reset",
+    "ddc_profile_clear_strings",
     "ddc_profile_record", "ddc_profile_serialize", "ddc_profile_intern_string",
     "ddc_profile_intern_mapping", "ddc_profile_intern_function",
     "ddc_profile_intern_location", "ddc_profile_intern_stack", "ddc_profile_intern_labels",

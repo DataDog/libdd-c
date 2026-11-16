@@ -29,9 +29,12 @@ Copyright 2026 Datadog, Inc. No code was taken from dd-win-prof main.
   bytes when they fit within the space saved by the smaller key. The public
   `DDC_PROFILE_MAX_STACK_DEPTH` limit is 256; longer inputs return LIMIT without
   truncation.
+- Automatic string aging, eviction and compaction are removed. Reset retains all
+  cached strings; `ddc_profile_clear_strings` explicitly releases string storage
+  at an empty generation boundary without recreating the instance or workspace.
 
-Aggregation semantics, retention thresholds, workspace sizing, compression
-settings, streaming buffers and protobuf wire-field order are unchanged.
+Aggregation semantics, non-string retention thresholds, workspace sizing,
+compression settings, streaming buffers and protobuf wire-field order are unchanged.
 
 ## Private third-party code
 

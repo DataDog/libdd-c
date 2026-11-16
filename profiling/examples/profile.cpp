@@ -32,5 +32,6 @@ int main() {
   std::vector<uint8_t> output;
   if (ddc_profile_serialize(raw, 0, 1, append, &output) != DDC_PROFILE_OK) return 1;
   if (ddc_profile_reset(raw) != DDC_PROFILE_OK) return 1;
+  if (ddc_profile_clear_strings(raw) != DDC_PROFILE_OK) return 1;
   return output.empty() ? 1 : 0;
 }

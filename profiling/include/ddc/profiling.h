@@ -108,8 +108,7 @@ ddc_profile_status ddc_profile_record(
     int64_t timestamp
 );
 /* Emits one Zstandard-compressed pprof frame incrementally. Does not reset or
- * consume data, including on failure; caller may retry. Times are Unix ns.
- * Successful sink completion is finalized as one export cycle by reset. */
+ * consume data, including on failure; caller may retry. Times are Unix ns. */
 ddc_profile_status ddc_profile_serialize(
     ddc_profile *,
     int64_t start_ns,
@@ -117,13 +116,17 @@ ddc_profile_status ddc_profile_serialize(
     ddc_profile_sink sink,
     void *context
 );
-/* Invalidates ALL IDs and empties the profile. Retains normal working storage
- * and privately caches string contents, evicting after three consecutive completed
- * exports without use. Reset finalizes at most one cycle after successful sink
- * output; failed-only output, retries and repeated serialization do not add cycles.
- * Exceptional spare capacity is eventually released. Preserves value types/period.
+/* Invalidates ALL IDs and empties the profile. Preserves value types/period,
+ * compression workspace and normal working storage. Exceptional non-string spare
+ * capacity is eventually released. All string contents remain cached until
+ * clear_strings or destroy, regardless of serialization success.
  * Allocation-free; only generation exhaustion can fail for a valid instance. */
 ddc_profile_status ddc_profile_reset(ddc_profile *);
+/* Releases all retained string storage without allocating. Requires no metadata
+ * or observations in the current generation: call after create or reset, before
+ * interning metadata or serializing. NULL/non-empty instances return INVALID
+ * without changes. Preserves configuration, workspace and other working storage. */
+ddc_profile_status ddc_profile_clear_strings(ddc_profile *);
 #ifdef __cplusplus
 }
 #endif

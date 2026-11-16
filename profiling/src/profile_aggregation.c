@@ -44,15 +44,12 @@ static void map_free(void *v, size_t n, ddc_profile **p) { release(*p, v, n); }
 
 typedef struct arena {
   struct arena *next;
-  size_t used, capacity, live;
+  size_t used, capacity;
   uint64_t data[1];
 } arena;
 /* Cache values never escape map operations: insert/erase may relocate them. */
 typedef struct {
-  arena *block;
   uint32_t generation, index;
-  uint8_t age;
-  bool used;
 } cached_string;
 #define NAME string_map
 #define KEY_TY key
@@ -118,7 +115,7 @@ struct ddc_profile {
   size_t arena_used;
   string_map strings;
   arena *string_blocks, *string_cursor;
-  bool successful_output_pending, maintain_strings;
+  bool successful_output_pending;
   demand recent[3];
   unsigned recent_slot;
   void *workspace;
@@ -215,7 +212,7 @@ static void *block_alloc(
     if (!a) {
       return NULL;
     }
-    a->used = a->live = 0;
+    a->used = 0;
     a->capacity = cap;
     a->next = NULL;
     if (last) {
@@ -230,7 +227,6 @@ static void *block_alloc(
   *owner = a;
   void *v = (uint8_t *)a->data + a->used;
   a->used += n;
-  a->live += n;
   return v;
 }
 static void rollback_payload(
@@ -238,10 +234,9 @@ static void rollback_payload(
 ) {
   n = aligned_size(n ? n : 1);
   owner->used -= n;
-  owner->live -= n;
   /* Failed table growth must not retain a succession of larger fitted blocks.
    * Ordinary empty blocks remain useful spare capacity for a later retry. */
-  if (!owner->live && !owner->used && owner->capacity > ARENA_FLOOR) {
+  if (!owner->used && owner->capacity > ARENA_FLOOR) {
     arena **link = head;
     while (*link != owner) {
       link = &(*link)->next;
@@ -252,45 +247,6 @@ static void rollback_payload(
     }
     release(p, owner, sizeof(arena) + owner->capacity);
   }
-}
-/* Optional maintenance runs once after reset, before any generation-local
- * pointers exist. Build both replacement map and payload before committing. */
-static void maintain_string_cache(ddc_profile *p) {
-  if (!p->maintain_strings) {
-    return;
-  }
-  p->maintain_strings = false;
-  string_map replacement;
-  string_map_init(&replacement, p);
-  arena *blocks = NULL;
-  arena *cursor = NULL;
-  size_t count = string_map_size(&p->strings);
-  if (!string_map_reserve(&replacement, count > STRING_FLOOR ? count : STRING_FLOOR)) {
-    return;
-  }
-  for (string_map_itr it = string_map_first(&p->strings); !string_map_is_end(it);
-       it = string_map_next(it)) {
-    key k = it.data->key;
-    cached_string value = it.data->val;
-    void *copy = block_alloc(p, &blocks, &cursor, k.size, &value.block);
-    if (!copy) {
-      goto fail;
-    }
-    memcpy(copy, k.data, k.size);
-    k.data = copy;
-    if (string_map_is_end(string_map_insert(&replacement, k, value))) {
-      goto fail;
-    }
-  }
-  string_map_cleanup(&p->strings);
-  free_blocks(p, p->string_blocks);
-  p->strings = replacement;
-  p->string_blocks = blocks;
-  p->string_cursor = cursor;
-  return;
-fail:
-  string_map_cleanup(&replacement);
-  free_blocks(p, blocks);
 }
 static size_t observation_floor(ddc_profile *p) {
   size_t floor = OBS_BYTES / p->stride;
@@ -350,7 +306,6 @@ static ddc_profile_status intern(
   if (!p || !out || (!data && n)) {
     return DDC_PROFILE_INVALID;
   }
-  maintain_string_cache(p);
   key k = {data, n, kind};
   uint32_t index = 0;
   if (kind == STRING) {
@@ -401,7 +356,7 @@ static ddc_profile_status intern(
       }
       memcpy(copy, data, n);
       k.data = copy;
-      cached_string value = {owner, p->generation, index, 0, false};
+      cached_string value = {p->generation, index};
       it = string_map_insert(&p->strings, k, value);
       if (string_map_is_end(it)) {
         rollback_payload(p, &p->string_blocks, &p->string_cursor, owner, n);
@@ -538,46 +493,15 @@ static size_t maximum(size_t a, size_t b) { return a > b ? a : b; }
 static bool excessive(size_t capacity, size_t need) {
   return need <= SIZE_MAX / 4 && capacity > 4 * need;
 }
-static void finish_strings(ddc_profile *p) {
-  for (string_map_itr it = string_map_first(&p->strings); !string_map_is_end(it);) {
-    cached_string *v = &it.data->val;
-    if (p->successful_output_pending) {
-      v->age = v->used ? 0 : (uint8_t)(v->age + 1);
-      v->used = false;
-    }
-    /* Generation-local entries will be discarded before relocation. */
-    v->generation = 0;
-    if (v->age == 3) {
-      v->block->live -= aligned_size(it.data->key.size);
-      it = string_map_erase_itr(&p->strings, it);
-    } else {
-      it = string_map_next(it);
-    }
+ddc_profile_status ddc_profile_clear_strings(ddc_profile *p) {
+  if (!p || p->entry_count || p->count) {
+    return DDC_PROFILE_INVALID;
   }
-  size_t capacity = 0;
-  size_t live = 0;
-  arena **link = &p->string_blocks;
-  bool kept_empty = false;
-  while (*link) {
-    arena *a = *link;
-    if (!a->live) {
-      a->used = 0;
-      if (kept_empty || a->capacity > ARENA_FLOOR) {
-        *link = a->next;
-        release(p, a, sizeof(arena) + a->capacity);
-        continue;
-      }
-      kept_empty = true;
-    }
-    capacity += a->capacity;
-    live += a->live;
-    link = &a->next;
-  }
-  p->string_cursor = p->string_blocks;
-  size_t count = maximum(STRING_FLOOR, string_map_size(&p->strings));
-  p->maintain_strings =
-      (capacity > 65536 && live < capacity / 2 && capacity - live >= 65536) ||
-      (count <= SIZE_MAX / 8 && string_map_bucket_count(&p->strings) > count * 8);
+  string_map_cleanup(&p->strings);
+  string_map_init(&p->strings, p);
+  free_blocks(p, p->string_blocks);
+  p->string_blocks = p->string_cursor = NULL;
+  return DDC_PROFILE_OK;
 }
 ddc_profile_status ddc_profile_reset(ddc_profile *p) {
   if (!p) {
@@ -587,7 +511,6 @@ ddc_profile_status ddc_profile_reset(ddc_profile *p) {
   if (p->generation == UINT32_MAX) {
     return DDC_PROFILE_LIMIT;
   }
-  finish_strings(p);
   if (p->successful_output_pending) {
     p->recent[p->recent_slot] =
         (demand){p->count, p->entry_count, sample_map_size(&p->sums), p->arena_used};
@@ -632,7 +555,7 @@ ddc_profile_status ddc_profile_reset(ddc_profile *p) {
       continue;
     }
     retained += a->capacity;
-    a->used = a->live = 0;
+    a->used = 0;
     link = &a->next;
   }
   p->arena_cursor = p->arena;
@@ -800,12 +723,12 @@ ddc_profile_status ddc_profile_create(
     ddc_profile_destroy(p);
     return DDC_PROFILE_NOMEM;
   }
-  p->arena->used = p->arena->live = 0;
+  p->arena->used = 0;
   if (!block_alloc(p, &p->string_blocks, &p->string_cursor, 1, &owner)) {
     ddc_profile_destroy(p);
     return DDC_PROFILE_NOMEM;
   }
-  p->string_blocks->used = p->string_blocks->live = 0;
+  p->string_blocks->used = 0;
   ddc_profile_status status = prepare_workspace(p);
   if (status != DDC_PROFILE_OK) {
     ddc_profile_destroy(p);
@@ -1095,18 +1018,7 @@ ddc_profile_status ddc_profile_serialize(
     ok = compress_chunk(&c, ZSTD_e_end);
   }
   if (ok) {
-    /* Only strings in this completed frame count. A later failed retry must not
-     * mark newly interned strings used or consume another export cycle. */
-    for (size_t i = 0; i < p->entry_count; i++) {
-      entry *e = &p->entries[i];
-      if (e->k.kind == STRING) {
-        string_map_itr it = string_map_get(&p->strings, e->k);
-        it.data->val.used = true;
-      }
-    }
     p->successful_output_pending = true;
-  }
-  if (ok) {
     return DDC_PROFILE_OK;
   }
   return c.status != DDC_PROFILE_OK ? c.status : DDC_PROFILE_LIMIT;
