@@ -25,3 +25,26 @@ sanitizer-runtime-linux:
       - .sanitizers/linux/Testing/Temporary/
       - .sanitizers/linux/*.sample.txt
     expire_in: 1 week
+
+sanitizer-runtime-windows:
+  tags: ["windows-v2:2022"]
+  timeout: 15m
+  variables:
+    WINDOWS_BUILD_IMAGE: "registry.ddbuild.io/images/mirror/dd-trace-py/windows-build@sha256:58c3e28646ddf8a1021a079a380c8840e51f0b88c1489a522beee6ec99413019"
+  script:
+    - docker pull "$env:WINDOWS_BUILD_IMAGE"
+    - if ($LASTEXITCODE -ne 0) { throw "Windows build image pull failed." }
+    - >-
+      docker run --rm
+      --mount "type=bind,source=$env:CI_PROJECT_DIR,target=C:\workspace"
+      --workdir C:\workspace "$env:WINDOWS_BUILD_IMAGE"
+      powershell -NoProfile -NonInteractive -File C:\workspace\tests\sanitizers\windows.ps1
+    - if ($LASTEXITCODE -ne 0) { throw "Windows ASan validation failed." }
+  artifacts:
+    when: always
+    paths:
+      - .sanitizers/windows/results.json
+      - .sanitizers/windows/identity.txt
+      - .sanitizers/windows/CMakeCache.txt
+      - .sanitizers/windows/Testing/Temporary/
+    expire_in: 1 week

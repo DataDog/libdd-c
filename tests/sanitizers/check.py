@@ -35,7 +35,7 @@ def parse_arguments():
     return args, executables
 
 
-def sanitizer_environment():
+def sanitizer_environment(sanitizers):
     environment = os.environ.copy()
     for key in SANITIZER_OPTIONS:
         environment.pop(key, None)
@@ -47,9 +47,9 @@ def sanitizer_environment():
         environment["ASAN_OPTIONS"] += ":detect_leaks=1"
     environment["UBSAN_OPTIONS"] = "halt_on_error=1:print_stacktrace=1"
     environment["LSAN_OPTIONS"] = "exitcode=23"
-    if environment.get("ASAN_SYMBOLIZER_PATH"):
+    if "undefined" in sanitizers and environment.get("ASAN_SYMBOLIZER_PATH"):
         environment["UBSAN_OPTIONS"] += (
-            ":external_symbolizer_path=" + environment["ASAN_SYMBOLIZER_PATH"]
+            ':external_symbolizer_path="' + environment["ASAN_SYMBOLIZER_PATH"] + '"'
         )
     return environment
 
@@ -158,7 +158,7 @@ def run_controls(cases, environment, report, output):
 
 def main():
     args, executables = parse_arguments()
-    environment = sanitizer_environment()
+    environment = sanitizer_environment(args.sanitizers)
     report = create_report(args, environment)
     try:
         cases = control_cases(executables, args.sanitizers)
