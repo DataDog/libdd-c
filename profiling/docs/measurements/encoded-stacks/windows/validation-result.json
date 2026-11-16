@@ -1,0 +1,12 @@
+{
+  "status": "succeeded",
+  "source": "C:\\Repos\\libdd-c-stack-cache-20261116T082603Z",
+  "build": "C:\\Repos\\libdd-c-stack-cache-20261116T082603Z\\build-stack-cache-validation",
+  "consumerBuild": "C:\\Repos\\libdd-c-stack-cache-20261116T082603Z\\build-stack-cache-consumers",
+  "configuration": "Release",
+  "architecture": "x64",
+  "decoderSource": "C:\\Repos\\libdd-c\\build-profiling-validation-20261113T135725815\\_deps\\ddc_test_zstd-src",
+  "maxStackDepth": 256,
+  "performanceComparison": false,
+  "completedAt": "2026-11-16T08:28:42.2162187Z"
+}

@@ -1,0 +1,127 @@
+{
+  "baseline": "7c3bd7ce1301f5cb1ff108d9715d6f32d2f7c1be",
+  "candidate_branch": "r1viollet/prof-16455-cache-encoded-stacks",
+  "public_max_stack_depth": 256,
+  "normal_ctest": {
+    "exit": 0,
+    "tests": 8,
+    "log": "validation-logs/ctest-final.log"
+  },
+  "ubsan_ctest": {
+    "exit": 0,
+    "tests": 7,
+    "flags": "-fsanitize=undefined -fno-sanitize-recover=all",
+    "options": "halt_on_error=1:print_stacktrace=1",
+    "log": "validation-logs/ubsan-test.log",
+    "symbol_inventory": "intentionally disabled for sanitizer flags"
+  },
+  "format": {
+    "exit": 0,
+    "tool": "LLVM 20.1.8",
+    "log": "validation-logs/format-final.log"
+  },
+  "tidy": {
+    "exit": 0,
+    "tool": "LLVM 20.1.8",
+    "extra_args": [
+      "-isysroot",
+      "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk"
+    ],
+    "log": "validation-logs/tidy-sdk.log"
+  },
+  "asan": {
+    "available": false,
+    "probe_source": "int main(void) { return 0; }\n",
+    "compile_flags": [
+      "-g",
+      "-O1",
+      "-fsanitize=address,undefined"
+    ],
+    "environment": {
+      "ASAN_OPTIONS": "detect_leaks=0",
+      "UBSAN_OPTIONS": "halt_on_error=1"
+    },
+    "probes": [
+      {
+        "name": "llvm20-address-undefined",
+        "compile_exit": 0,
+        "compile_stderr": "",
+        "run": "timeout after 5s, empty main"
+      },
+      {
+        "name": "apple-address-undefined",
+        "compile_exit": 0,
+        "compile_stderr": "",
+        "run": "timeout after 5s, empty main"
+      },
+      {
+        "name": "llvm20-undefined",
+        "compile_exit": 0,
+        "compile_stderr": "",
+        "run_exit": 0,
+        "stderr": ""
+      }
+    ]
+  },
+  "independent_decode": {
+    "small_pairs": 20,
+    "full_size_pairs": 20,
+    "original_semantic_fixture": {
+      "protobuf_bytes": 432,
+      "compressed_identical": true,
+      "sha256": "1bff5a40afa1ab836568eee63bbebfb7769f0fd9bc6164974eef54d08bfc33fa"
+    },
+    "python_packages": {
+      "protobuf": "6.33.0",
+      "grpcio-tools": "1.76.0",
+      "zstandard": "0.25.0"
+    },
+    "upstream_zstd": "1.5.7"
+  },
+  "benchmark": {
+    "cases": 14,
+    "repetitions": 9,
+    "rows": 252,
+    "hardware": "Apple M4 Max",
+    "compiler": "Homebrew clang version 20.1.8\nTarget: arm64-apple-darwin25.6.0\nThread model: posix\nInstalledDir: /opt/homebrew/Cellar/llvm@20/20.1.8/bin\nConfiguration file: /opt/homebrew/etc/clang/arm64-apple-darwin25.cfg\n",
+    "driver_sha256": "c5408f0eb9a76076179417d04028a162b1817417958725dcbc6c61bc947e2945",
+    "final_measured_source_hashes_match": true,
+    "both_core_objects_have_dwarf": true,
+    "profiled": false,
+    "remote_campaign": false
+  },
+  "scope": {
+    "commits": false,
+    "pushes": false,
+    "external_comments": false,
+    "windows_run": true
+  },
+  "windows": {
+    "status": "succeeded",
+    "job_id": "20261116T082749Z-run-script-libdd-c-8d814c25",
+    "exit_code": 0,
+    "ctests": 8,
+    "configuration": "Release",
+    "architecture": "x64",
+    "compiler": "MSVC 19.44.35230.0",
+    "cmake": "4.5.0-rc1",
+    "duration_seconds": 42.208,
+    "snapshot_archive_sha256": "b4c59d8d6f3a6e439aa720d6416b765fd4c7acc4a063ca67c7e7e833f1a6466d",
+    "snapshot_verified_files": 85,
+    "symbol_audit": "11 public and 222 private definitions; 62 MSVC compiler-data definitions; no generic vendor exports",
+    "independent_semantic_fixture_compressed_identical": true,
+    "semantic_fixture_sha256": "1bff5a40afa1ab836568eee63bbebfb7769f0fd9bc6164974eef54d08bfc33fa",
+    "offline_decoder": "Zstd 1.5.7 reused from a prior local build",
+    "standalone_c_cpp_consumers": "passed",
+    "benchmark_smoke_cases": [
+      "repeated",
+      "deep",
+      "unique",
+      "labels",
+      "recovery"
+    ],
+    "performance_comparison": false,
+    "evidence_directory": "windows",
+    "worker_mapping_changed": false
+  }
+}

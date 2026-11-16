@@ -1,0 +1,11 @@
+{
+  "id": "20261116T082749Z-run-script-libdd-c-8d814c25",
+  "status": "succeeded",
+  "exitCode": 0,
+  "startedAt": "2026-11-16T08:27:58.3542798Z",
+  "completedAt": "2026-11-16T08:28:42.4928116Z",
+  "durationSeconds": 42.208,
+  "action": "run-script",
+  "project": "libdd-c",
+  "log": "logs/20261116T082749Z-run-script-libdd-c-8d814c25.log"
+}

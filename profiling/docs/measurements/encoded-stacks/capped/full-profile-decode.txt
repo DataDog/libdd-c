@@ -1,0 +1,22 @@
+Independent upstream python-zstandard 0.25.0, Zstd (1, 5, 7); generated profile.proto
+shallow-id cycle=0 export=0: samples=100000 protobuf=3383709 compressed=104426 sha256=df642d1057044b1829a212bf040fff383a3a7463fd1f67513f5db6a8767fbc0a identical bytes and semantics
+shallow-reintern cycle=0 export=0: samples=100000 protobuf=3383709 compressed=104426 sha256=df642d1057044b1829a212bf040fff383a3a7463fd1f67513f5db6a8767fbc0a identical bytes and semantics
+deep-id cycle=0 export=0: samples=100000 protobuf=40585888 compressed=274833 sha256=865b53ccb37121a821ff392f813cf14b4946ebaf106ad56663dec6062d4510b5 identical bytes and semantics
+deep-reintern cycle=0 export=0: samples=100000 protobuf=40585888 compressed=274833 sha256=865b53ccb37121a821ff392f813cf14b4946ebaf106ad56663dec6062d4510b5 identical bytes and semantics
+multi-deep cycle=0 export=0: samples=100000 protobuf=40586038 compressed=369981 sha256=c6eb53cd9f7cbaaa43fb6082fb0dd4997aae3f94c073f8bdb3866b6c4b643864 identical bytes and semantics
+unique-shallow cycle=0 export=0: samples=100000 protobuf=4734265 compressed=912044 sha256=35aad1d7996a8f247801f781eb5bb9fdd3ee132032d6e592f3b225d8732627e1 identical bytes and semantics
+unique-deep cycle=0 export=0: samples=100000 protobuf=41837496 compressed=1088381 sha256=1cec6f193bd25c792f517e6aaa6ff626d59252253e9b922a992455b3066b7b83 identical bytes and semantics
+untimed-shallow cycle=0 export=0: samples=1 protobuf=249 compressed=212 sha256=4f838fc79e571480e8f0833fadd9ccf9d2dad48cab6552af5a01695334785244 identical bytes and semantics
+untimed-deep cycle=0 export=0: samples=1 protobuf=2800 compressed=1883 sha256=4f232d6c7f880db83579c73c5af7043132dc6f2c2b72f4a423eef1b2954e1f56 identical bytes and semantics
+unique-untimed cycle=0 export=0: samples=100000 protobuf=3750777 compressed=783425 sha256=7ccf13a8c9ef79dbdffc46d799056deae7dd1e72d242e468012ba890cafd39f6 identical bytes and semantics
+unused-deep cycle=0 export=0: samples=0 protobuf=102390 compressed=69347 sha256=f7c3c8194d982aed9c8e6816b3ad2b13e5aa06abb740a41b7a68137a83aee1fa identical bytes and semantics
+repeated-exports cycle=0 export=0: samples=100000 protobuf=40585888 compressed=274833 sha256=865b53ccb37121a821ff392f813cf14b4946ebaf106ad56663dec6062d4510b5 identical bytes and semantics
+repeated-exports cycle=0 export=1: samples=100000 protobuf=40585888 compressed=274833 sha256=865b53ccb37121a821ff392f813cf14b4946ebaf106ad56663dec6062d4510b5 identical bytes and semantics
+recovery cycle=0 export=0: samples=100000 protobuf=4734265 compressed=912044 sha256=35aad1d7996a8f247801f781eb5bb9fdd3ee132032d6e592f3b225d8732627e1 identical bytes and semantics
+recovery cycle=1 export=0: samples=100 protobuf=3421 compressed=376 sha256=2109584e868ea80949faf52ab60e6b756aac1b31e3171cbb75670214112378db identical bytes and semantics
+recovery cycle=2 export=0: samples=100 protobuf=3421 compressed=376 sha256=2109584e868ea80949faf52ab60e6b756aac1b31e3171cbb75670214112378db identical bytes and semantics
+recovery cycle=3 export=0: samples=100 protobuf=3421 compressed=376 sha256=2109584e868ea80949faf52ab60e6b756aac1b31e3171cbb75670214112378db identical bytes and semantics
+recovery cycle=4 export=0: samples=100 protobuf=3421 compressed=376 sha256=2109584e868ea80949faf52ab60e6b756aac1b31e3171cbb75670214112378db identical bytes and semantics
+recovery cycle=5 export=0: samples=100 protobuf=3421 compressed=376 sha256=2109584e868ea80949faf52ab60e6b756aac1b31e3171cbb75670214112378db identical bytes and semantics
+empty cycle=0 export=0: samples=100000 protobuf=1583581 compressed=103874 sha256=c0ada5efffcf7f662df0c85274e898eb4eb38e8ff653f0cd5e0c3901b5fd620e identical bytes and semantics
+20 baseline/candidate pairs validated

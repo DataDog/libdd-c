@@ -77,7 +77,7 @@ typedef struct {
 } demand;
 typedef struct {
   key k;
-  /* STACK caches its packed size; other kinds carry a wire ID. */
+  /* STACK keys are uint32 wire IDs, optionally followed by packed varints. */
   union {
     uint32_t wire;
     size_t packed_stack_size;
@@ -321,6 +321,27 @@ static bool valid(ddc_profile *p, ddc_profile_id id, uint32_t kind) {
 static uint64_t wire(ddc_profile *p, ddc_profile_id id) {
   return id ? p->entries[(uint32_t)id - 1].wire : 0;
 }
+static size_t packed_stack_size(const uint32_t *ids, size_t count) {
+  size_t size = 0;
+  for (size_t i = 0; i < count; i++) {
+    uint32_t id = ids[i];
+    do {
+      ++size;
+      id >>= 7;
+    } while (id);
+  }
+  return size;
+}
+static void pack_stack(uint8_t *out, const uint32_t *ids, size_t count) {
+  for (size_t i = 0; i < count; i++) {
+    uint32_t id = ids[i];
+    while (id >= 128) {
+      *out++ = (uint8_t)((id & 127) | 128);
+      id >>= 7;
+    }
+    *out++ = (uint8_t)id;
+  }
+}
 /* Keep the extracted interning transaction intact. */
 // NOLINTNEXTLINE(readability-function-cognitive-complexity)
 static ddc_profile_status intern(
@@ -343,6 +364,15 @@ static ddc_profile_status intern(
     if (!intern_map_is_end(hit)) {
       *out = make_id(p, hit.data->val);
       return DDC_PROFILE_OK;
+    }
+  }
+  size_t packed_size = 0;
+  size_t payload_size = n;
+  if (kind == STACK) {
+    packed_size = packed_stack_size(data, n / sizeof(uint32_t));
+    /* Cache only within the space saved by replacing 64-bit generation IDs. */
+    if (packed_size <= n) {
+      payload_size += packed_size;
     }
   }
   if (p->entry_count >= UINT32_MAX - 1) {
@@ -386,24 +416,27 @@ static ddc_profile_status intern(
       return DDC_PROFILE_NOMEM;
     }
     arena *owner;
-    void *copy = block_alloc(p, &p->arena, &p->arena_cursor, n, &owner);
+    void *copy = block_alloc(p, &p->arena, &p->arena_cursor, payload_size, &owner);
     if (!copy) {
       return DDC_PROFILE_NOMEM;
     }
     if (n) {
       memcpy(copy, data, n);
     }
+    if (kind == STACK && packed_size <= n) {
+      pack_stack((uint8_t *)copy + n, data, n / sizeof(uint32_t));
+    }
     k.data = copy;
     if (intern_map_is_end(intern_map_insert(&p->interns, k, index))) {
-      rollback_payload(p, &p->arena, &p->arena_cursor, owner, n);
+      rollback_payload(p, &p->arena, &p->arena_cursor, owner, payload_size);
       return DDC_PROFILE_NOMEM;
     }
-    p->arena_used += aligned_size(n ? n : 1);
+    p->arena_used += aligned_size(payload_size ? payload_size : 1);
   }
   entry *e = &p->entries[p->entry_count];
   e->k = k;
   if (kind == STACK) {
-    e->packed_stack_size = SIZE_MAX;
+    e->packed_stack_size = packed_size;
   } else {
     e->wire = kind == STRING ? ++p->string_count : index + 1;
   }
@@ -451,15 +484,21 @@ ddc_profile_status ddc_profile_intern_location(
 ddc_profile_status ddc_profile_intern_stack(
     ddc_profile *p, const ddc_profile_id *ids, size_t n, ddc_profile_id *out
 ) {
-  if (!p || (!ids && n) || n > SIZE_MAX / sizeof(ddc_profile_id)) {
+  if (!p || !out || (!ids && n)) {
     return DDC_PROFILE_INVALID;
   }
+  if (n > DDC_PROFILE_MAX_STACK_DEPTH) {
+    return DDC_PROFILE_LIMIT;
+  }
+  uint32_t frames[DDC_PROFILE_MAX_STACK_DEPTH];
   for (size_t i = 0; i < n; i++) {
-    if (!lookup(p, ids[i], LOCATION)) {
+    entry *location = lookup(p, ids[i], LOCATION);
+    if (!location) {
       return DDC_PROFILE_INVALID;
     }
+    frames[i] = location->wire;
   }
-  return intern(p, STACK, ids, n * sizeof(ddc_profile_id), out);
+  return intern(p, STACK, frames, n * sizeof(*frames), out);
 }
 ddc_profile_status ddc_profile_intern_labels(
     ddc_profile *p, const ddc_profile_label *labels, size_t n, ddc_profile_id *out
@@ -880,22 +919,11 @@ static bool emit_label(pb_ostream_t *s, ddc_profile *p, const void *v) {
          (l[4] ? (field(s, 3, l[3]) && field(s, 4, wire(p, l[2])))
                : field(s, 2, wire(p, l[1])));
 }
-static bool emit_stack(pb_ostream_t *s, ddc_profile *p, entry *stack) {
-  const ddc_profile_id *ids = stack->k.data;
-  size_t count = stack->k.size / sizeof(ddc_profile_id);
+static bool emit_stack(pb_ostream_t *s, const entry *stack) {
+  const uint32_t *ids = stack->k.data;
+  size_t count = stack->k.size / sizeof(*ids);
   if (!count) {
     return true;
-  }
-  if (stack->packed_stack_size == SIZE_MAX) {
-    size_t bytes = 0;
-    for (size_t i = 0; i < count; i++) {
-      uint64_t id = wire(p, ids[i]);
-      do {
-        ++bytes;
-        id >>= 7;
-      } while (id);
-    }
-    stack->packed_stack_size = bytes;
   }
   if (!pb_encode_tag(s, PB_WT_STRING, 1) ||
       !pb_encode_varint(s, stack->packed_stack_size)) {
@@ -904,8 +932,13 @@ static bool emit_stack(pb_ostream_t *s, ddc_profile *p, entry *stack) {
   if (!s->callback) {
     return pb_write(s, NULL, stack->packed_stack_size);
   }
+  if (stack->packed_stack_size <= stack->k.size) {
+    return pb_write(
+        s, (const uint8_t *)stack->k.data + stack->k.size, stack->packed_stack_size
+    );
+  }
   for (size_t i = 0; i < count; i++) {
-    if (!pb_encode_varint(s, wire(p, ids[i]))) {
+    if (!pb_encode_varint(s, ids[i])) {
       return false;
     }
   }
@@ -916,7 +949,7 @@ static bool emit_sample(pb_ostream_t *s, ddc_profile *p, const void *v) {
   entry *stack = lookup(p, o->stack, STACK);
   entry *labels = lookup(p, o->labels, LABELS);
   const int64_t *values = (const int64_t *)(o + 1);
-  if (!emit_stack(s, p, stack)) {
+  if (!emit_stack(s, stack)) {
     return false;
   }
   for (size_t i = 0; i < p->type_count; i++) {

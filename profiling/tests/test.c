@@ -481,18 +481,20 @@ static void packed_stacks(void) {
   };
   ddc_profile *p = NULL;
   OK(ddc_profile_create(&type, 1, 1, &allocator, &p));
-  ddc_profile_id locations[256], ids[16384], stack = 0, labels = 0;
+  ddc_profile_id locations[256], ids[DDC_PROFILE_MAX_STACK_DEPTH], stack = 0,
+                                                                   labels = 0;
   for (size_t i = 0; i < 256; i++) {
     ddc_profile_location location = {0};
     location.address = 1000 + i;
     OK(ddc_profile_intern_location(p, &location, &locations[i]));
   }
-  for (size_t i = 0; i < 16384; i++) ids[i] = locations[i % 256];
-  OK(ddc_profile_intern_stack(p, ids, 16384, &stack));
+  for (size_t i = 0; i < DDC_PROFILE_MAX_STACK_DEPTH; i++) ids[i] = locations[i % 256];
+  OK(ddc_profile_intern_stack(p, ids, DDC_PROFILE_MAX_STACK_DEPTH, &stack));
   OK(ddc_profile_intern_labels(p, NULL, 0, &labels));
   int64_t value = -1;
   for (size_t pass = 0; pass < 2; pass++) {
-    OK(ddc_profile_record(p, stack, labels, &value, 1, 1, (int64_t)pass));
+    for (size_t i = 0; i < 100; i++)
+      OK(ddc_profile_record(p, stack, labels, &value, 1, 1, (int64_t)(pass * 100 + i)));
     buffer b = {0};
     OK(ddc_profile_serialize(p, 0, 2, sink, &b));
     uint8_t *storage = NULL;
@@ -512,13 +514,16 @@ static void packed_stacks(void) {
       if (f.tag != 2) continue;
       CHECK(fields(f.bytes, 1) == 1 && number(f.bytes, 2) == UINT64_MAX);
       view packed = sub(f.bytes, 1);
-      CHECK(packed.p != NULL && (size_t)(packed.end - packed.p) > 16384);
-      for (size_t i = 0; i < 16384; i++)
+      CHECK(
+          packed.p != NULL &&
+          (size_t)(packed.end - packed.p) > DDC_PROFILE_MAX_STACK_DEPTH
+      );
+      for (size_t i = 0; i < DDC_PROFILE_MAX_STACK_DEPTH; i++)
         CHECK(wire_ids[i % 256] && varint(&packed) == wire_ids[i % 256]);
       CHECK(packed.p == packed.end);
       ++samples;
     }
-    CHECK(samples == pass + 1);
+    CHECK(samples == (pass + 1) * 100);
     free(storage);
     free(b.bytes);
     for (size_t i = 0; i < 700; i++) {
@@ -1028,7 +1033,172 @@ static void ordered_columns_and_partial_retry(void) {
   ddc_profile_destroy(p);
   CHECK(a.live == 0);
 }
+static void shared_stack_payloads(void) {
+  allocation a = {0};
+  ddc_profile_allocator allocator = {&a, test_alloc, test_free};
+  ddc_profile_value_type type = {{"cpu", 3}, {"ns", 2}};
+  ddc_profile *p = NULL;
+  OK(ddc_profile_create(&type, 1, 1, &allocator, &p));
+  ddc_profile_id stale = 0;
+  for (size_t cycle = 0; cycle < 2; cycle++) {
+    ddc_profile_id locations[131], ids[256], stacks[4], labels, again;
+    for (size_t i = 0; i < 131; i++) {
+      ddc_profile_location location = {0};
+      location.address = i;
+      OK(ddc_profile_intern_location(p, &location, &locations[i]));
+    }
+    if (stale) {
+      ids[0] = stale;
+      CHECK(ddc_profile_intern_stack(p, ids, 1, &again) == DDC_PROFILE_INVALID);
+    }
+    stale = locations[0];
+    const size_t selected[] = {0, 126, 127, 130};
+    for (size_t stack = 0; stack < 3; stack++) {
+      for (size_t i = 0; i < 256; i++) ids[i] = locations[selected[(i + stack) % 4]];
+      OK(ddc_profile_intern_stack(p, ids, 256, &stacks[stack]));
+      size_t calls = a.calls;
+      OK(ddc_profile_intern_stack(p, ids, 256, &again));
+      CHECK(again == stacks[stack] && a.calls == calls);
+      OK(ddc_profile_intern_stack(p, ids, 255, &again));
+      CHECK(again != stacks[stack]);
+    }
+    OK(ddc_profile_intern_stack(p, NULL, 0, &stacks[3]));
+    OK(ddc_profile_intern_labels(p, NULL, 0, &labels));
+    char noise[50000];
+    uint32_t random = 42;
+    for (size_t i = 0; i < sizeof(noise); i++) {
+      random ^= random << 13;
+      random ^= random >> 17;
+      random ^= random << 5;
+      noise[i] = (char)(32 + random % 95);
+    }
+    OK(ddc_profile_intern_string(p, noise, sizeof(noise), &again));
+    for (size_t i = 0; i < 600; i++) {
+      int64_t value = (int64_t)i;
+      OK(ddc_profile_record(p, stacks[i % 4], labels, &value, 1, 1, (int64_t)i));
+    }
+    buffer complete = {0}, partial = {0}, retry = {0};
+    OK(ddc_profile_serialize(p, 0, 1000, sink, &complete));
+    CHECK(complete.calls > 1);
+    partial.fail = -(int)complete.calls;
+    CHECK(ddc_profile_serialize(p, 0, 1000, sink, &partial) == DDC_PROFILE_OUTPUT);
+    CHECK(partial.n > 0 && partial.n < complete.n);
+    OK(ddc_profile_serialize(p, 0, 1000, sink, &retry));
+    CHECK(retry.n == complete.n && !memcmp(retry.bytes, complete.bytes, retry.n));
+    uint8_t *storage;
+    view profile = decode(&retry, &storage), records = profile;
+    field record;
+    size_t sample = 0;
+    while (next(&records, &record)) {
+      if (record.tag != 2) continue;
+      CHECK(number(record.bytes, 2) == sample);
+      view packed = sub(record.bytes, 1);
+      if (sample % 4 == 3) {
+        CHECK(!packed.p);
+      } else {
+        for (size_t i = 0; i < 256; i++) {
+          uint64_t expected = (uint32_t)locations[selected[(i + sample % 4) % 4]];
+          CHECK(varint(&packed) == expected);
+        }
+        CHECK(packed.p == packed.end);
+      }
+      ++sample;
+    }
+    CHECK(sample == 600);
+    free(storage);
+    free(complete.bytes);
+    free(partial.bytes);
+    free(retry.bytes);
+    size_t calls = a.calls;
+    OK(ddc_profile_reset(p));
+    CHECK(a.calls == calls);
+  }
+  ddc_profile_destroy(p);
+  CHECK(a.live == 0);
+}
+static void stack_construction_failures(void) {
+  size_t sites = 0;
+  for (size_t failure = 0; failure <= sites; failure++) {
+    allocation a = {0};
+    ddc_profile_allocator allocator = {&a, test_alloc, test_free};
+    ddc_profile_value_type type = {{"cpu", 3}, {"ns", 2}};
+    ddc_profile *p = NULL;
+    OK(ddc_profile_create(&type, 1, 1, &allocator, &p));
+    ddc_profile_location location = {0};
+    ddc_profile_id id, frames[DDC_PROFILE_MAX_STACK_DEPTH], stack, labels,
+        unchanged = UINT64_MAX;
+    OK(ddc_profile_intern_location(p, &location, &id));
+    OK(ddc_profile_intern_stack(p, &id, 1, &stack));
+    OK(ddc_profile_intern_labels(p, NULL, 0, &labels));
+    ddc_profile_label filler[400] = {{0}};
+    ddc_profile_id key = str(p, "filler"), unused;
+    for (size_t i = 0; i < 400; i++) {
+      filler[i].key = key;
+      filler[i].is_numeric = 1;
+    }
+    OK(ddc_profile_intern_labels(p, filler, 400, &unused));
+    int64_t value = 1;
+    OK(ddc_profile_record(p, stack, labels, &value, 1, 1, 0));
+    buffer before = {0}, after = {0};
+    OK(ddc_profile_serialize(p, 0, 1, sink, &before));
+    for (size_t i = 0; i < DDC_PROFILE_MAX_STACK_DEPTH; i++) frames[i] = id;
+    size_t start = a.calls, live = a.live;
+    if (failure) a.fail = start + failure;
+    ddc_profile_status status =
+        ddc_profile_intern_stack(p, frames, DDC_PROFILE_MAX_STACK_DEPTH, &unchanged);
+    if (!failure) {
+      CHECK(status == DDC_PROFILE_OK);
+      sites = a.calls - start;
+      CHECK(sites > 0);
+    } else {
+      CHECK(status == DDC_PROFILE_NOMEM && unchanged == UINT64_MAX && a.live == live);
+      a.fail = 0;
+      OK(ddc_profile_serialize(p, 0, 1, sink, &after));
+      CHECK(before.n == after.n && !memcmp(before.bytes, after.bytes, before.n));
+      OK(ddc_profile_intern_stack(p, frames, DDC_PROFILE_MAX_STACK_DEPTH, &unchanged));
+    }
+    OK(ddc_profile_record(p, unchanged, labels, &value, 1, 1, 1));
+    after.n = 0;
+    OK(ddc_profile_serialize(p, 0, 1, sink, &after));
+    uint8_t *storage;
+    view profile = decode(&after, &storage);
+    CHECK(fields(profile, 2) == 2);
+    free(storage);
+    free(before.bytes);
+    free(after.bytes);
+    ddc_profile_destroy(p);
+    CHECK(a.live == 0);
+  }
+}
+static void stack_depth_limit(void) {
+  allocation a = {0};
+  ddc_profile_allocator allocator = {&a, test_alloc, test_free};
+  ddc_profile_value_type type = {{"cpu", 3}, {"ns", 2}};
+  ddc_profile *p = NULL;
+  OK(ddc_profile_create(&type, 1, 1, &allocator, &p));
+  ddc_profile_location location = {0};
+  ddc_profile_id frame, frames[DDC_PROFILE_MAX_STACK_DEPTH + 1], stack,
+      unchanged = UINT64_MAX;
+  OK(ddc_profile_intern_location(p, &location, &frame));
+  for (size_t i = 0; i <= DDC_PROFILE_MAX_STACK_DEPTH; i++) frames[i] = frame;
+  OK(ddc_profile_intern_stack(p, frames, DDC_PROFILE_MAX_STACK_DEPTH, &stack));
+  size_t calls = a.calls, live = a.live;
+  CHECK(
+      ddc_profile_intern_stack(
+          p, frames, DDC_PROFILE_MAX_STACK_DEPTH + 1, &unchanged
+      ) == DDC_PROFILE_LIMIT
+  );
+  CHECK(ddc_profile_intern_stack(p, frames, SIZE_MAX, &unchanged) == DDC_PROFILE_LIMIT);
+  CHECK(unchanged == UINT64_MAX && a.calls == calls && a.live == live);
+  OK(ddc_profile_intern_stack(p, frames, DDC_PROFILE_MAX_STACK_DEPTH, &unchanged));
+  CHECK(unchanged == stack && a.calls == calls);
+  ddc_profile_destroy(p);
+  CHECK(a.live == 0);
+}
 int main(int argc, char **argv) {
+  stack_depth_limit();
+  shared_stack_payloads();
+  stack_construction_failures();
   ordered_columns_and_partial_retry();
 #ifndef DDC_PROFILE_TEST_COLLISIONS
   growth_failures();

@@ -21,8 +21,9 @@ in the first column's unit, and an optional allocator. There is no default
 Windows period. Configuration is copied and preserved across reset.
 
 Metadata is interned explicitly: strings, mappings, functions, locations,
-leaf-first stacks and ordered label sets. A location supports one function/line,
-not arbitrary inline frames. Numeric labels preserve zero and optional units.
+leaf-first stacks and ordered label sets. Stacks are limited to
+`DDC_PROFILE_MAX_STACK_DEPTH` (256) frames; longer requests return LIMIT without
+truncation. A location supports one function/line, not arbitrary inline frames. Numeric labels preserve zero and optional units.
 Intern once and retain IDs for repeated recording. Inputs are borrowed only for
 the call and successful intern/record operations retain their own copies.
 IDs are scoped to the instance and generation. Zero is absent/empty metadata,
@@ -58,7 +59,8 @@ reusable static compression workspace are unchanged. A sink can write directly
 to a file or append to its own output buffer without a second library copy.
 Any non-OK sink result becomes OUTPUT. Discard the entire partial output on
 any serialization failure and retry from the start. Serialization is
-non-consuming, but may allocate/intern configuration strings and cache lengths.
+non-consuming, but may allocate/intern configuration strings. Stack lengths and
+eligible packed location-ID payloads are prepared during interning.
 
 A successful serialization marks a pending completed export. Reset is the logical
 commit point, independent of HTTP delivery: it empties data and advances the
@@ -81,4 +83,6 @@ and sized constructors; public namespace/header/build names change. Test-only
 collision variants stay outside production. No memory/compression policy change.
 Measure ingestion, complete serialize/reset/output-free lifecycle, requested core
 bytes, caller output and process memory separately. Retention and compression
-optimizations require separate evidence and follow-up changes.
+optimizations require separate evidence and follow-up changes. The subsequent
+[encoded-stack optimization](encoded-stacks.md) documents its representation,
+new depth limit, measurements and unfavorable cases.

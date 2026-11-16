@@ -3,6 +3,7 @@
 #define DDC_PROFILING_H
 #include <stddef.h>
 #include <stdint.h>
+#define DDC_PROFILE_MAX_STACK_DEPTH 256
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -83,7 +84,9 @@ ddc_profile_status ddc_profile_intern_function(
 ddc_profile_status ddc_profile_intern_location(
     ddc_profile *, const ddc_profile_location *, ddc_profile_id *
 );
-/* Stacks are leaf-first. A location supports at most one function/line. */
+/* Stacks are leaf-first. Depths above DDC_PROFILE_MAX_STACK_DEPTH return
+ * DDC_PROFILE_LIMIT without truncation or modifying the output ID.
+ * A location supports at most one function/line. */
 ddc_profile_status ddc_profile_intern_stack(
     ddc_profile *, const ddc_profile_id *, size_t, ddc_profile_id *
 );
