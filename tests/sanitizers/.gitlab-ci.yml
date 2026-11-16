@@ -1,0 +1,27 @@
+# Unless explicitly stated otherwise all files in this repository are licensed under the Apache License, Version 2.0.
+# This product includes software developed at Datadog (https://www.datadoghq.com/). Copyright 2026-Present Datadog, Inc.
+
+sanitizer-runtime-linux:
+  image: ${CI_IMAGE}
+  tags: ["arch:amd64"]
+  timeout: 15m
+  script:
+    - /opt/llvm/bin/clang --version | grep -F "clang version ${LLVM_VERSION}"
+    - >-
+      cmake -S tests/sanitizers -B .sanitizers/linux
+      -DCMAKE_C_COMPILER=/opt/llvm/bin/clang -DCMAKE_CXX_COMPILER=/opt/llvm/bin/clang++
+      -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+      -DDDC_SANITIZERS=address,undefined
+    - cmake --build .sanitizers/linux --verbose
+    - ctest --test-dir .sanitizers/linux --output-on-failure --no-tests=error
+  artifacts:
+    when: always
+    paths:
+      - .sanitizers/linux/results.json
+      - .sanitizers/linux/identity.txt
+      - .sanitizers/linux/CMakeCache.txt
+      - .sanitizers/linux/compile_commands.json
+      - .sanitizers/linux/CMakeFiles/CMakeConfigureLog.yaml
+      - .sanitizers/linux/Testing/Temporary/
+      - .sanitizers/linux/*.sample.txt
+    expire_in: 1 week

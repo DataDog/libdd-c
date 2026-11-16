@@ -55,6 +55,13 @@ check-format:
   script:
     - bash ci/check-format.sh --native
 
+sanitizers:
+  needs: []
+  trigger:
+    include:
+      - local: tests/sanitizers/.gitlab-ci.yml
+    strategy: depend
+
 windows-smoke-test:
   needs: []
   tags: ["windows-v2:2022"]
