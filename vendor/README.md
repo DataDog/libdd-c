@@ -1,65 +1,35 @@
 # Private dependencies
 
-The initial import contains only dependencies from libdd-c PR #7 at
-`1efe5ea5be96c36bf90906a1d2efcb20e1742261`, not its profiling implementation,
-public headers, schema, benchmarks or decoder. Nanopb has since been upgraded
-directly from upstream as described below. Other C/header files, licenses,
-`.clang-format` and `symbols.cmake` remain unchanged copies from that reference.
-`maintenance/zstd-in.c` is an unchanged copy from the pinned dd-trace-rb source.
-Datadog-owned configuration uses the root Apache-2.0 LICENSE and Datadog NOTICE;
-`licenses/` contains only third-party licenses.
-`manifest.json` records every imported file's SHA256 and immutable source URL,
-direct upstream inputs/checksums, and the intermediate dd-win-prof/dd-trace-rb pins.
-Checksums establish byte identity, not trustworthiness or absence of vulnerabilities.
+These dependencies are bundled for libdd-c's internal use. Their headers and
+symbols are not part of libdd-c's public API. Configure, build and tests use the
+checked-in sources without downloading dependencies.
 
-## Upstream versus local changes
+| Dependency | Version | Purpose | License |
+| --- | --- | --- | --- |
+| Verstable | 2.2.1 | Hash table | MIT |
+| rapidhash | V3 | Hashing | MIT |
+| nanopb | 0.4.9.3 | Protobuf encoding | Zlib |
+| Zstandard | 1.5.7 | Compression | BSD-3-Clause |
 
-| Dependency | Upstream pin | Retained local changes |
-| --- | --- | --- |
-| Verstable 2.2.1 | `JacksonAllan/Verstable@dd83033fb72736a1d2332e43b84b7794b5d19635` | None. License retained in header and extracted in `licenses/verstable.txt`. |
-| rapidhash V3 | `Nicoshev/rapidhash@bc4b4baa48a15ff52ff4725e1ccdcda62815221c` | CRLF normalized to LF; otherwise unchanged. Private compile-time symbol mapping also covers MSVC-emitted inline helpers. |
-| nanopb 0.4.9.3 | `nanopb/nanopb@93550bb52a6216a7396d0a168a42b3a88223d811` | Only common/encode files. `pb.h` forces allocation off and retains custom streams. Function identifiers are prefixed `ddc_profile_private_`, including occurrences in comments. Actual include filenames remain unchanged. No generator or decoder. |
-| Zstandard 1.5.7 | Release archive, SHA256 `eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3` | Constrained amalgamation and private symbol prefixing. `zstd.h` extracts the embedded error/public header sections, preserving the reference's markers and whitespace. BSD-3-Clause selected from upstream's dual license. |
+## Configuration and limitations
 
-### Nanopb update
+- **nanopb:** Encoding only; no decoder or code generator. Heap allocation is
+  disabled and custom streams are enabled.
+- **Zstd:** Compression only, with the fast compression strategy. Threading,
+  assembly, legacy support and tracing are disabled. Callers must provide the
+  workspace; internal dynamic allocations fail. The header includes declarations
+  for functions that are not built, including the decoder.
+- Dependency symbols use the `ddc_profile_private_` prefix to avoid collisions
+  with other copies of these libraries. `symbols.cmake` supplies additional
+  renaming rules at compile time.
 
-The [maintainer download page](https://jpa.kapsi.fi/nanopb/download/) lists 0.4.9.3
-as stable LTS. Its unsigned tag resolves to the pin above. All five source inputs
-and `LICENSE.txt` matched both that commit and the maintainer release archive;
-the tag object, archive URL and SHA256 are recorded in `manifest.json`.
+License texts are in [`licenses/`](licenses/); see
+[`LICENSE-3rdparty.csv`](../LICENSE-3rdparty.csv) for sources and copyrights.
+Datadog-owned code and configuration use the root [LICENSE](../LICENSE) and
+[NOTICE](../NOTICE). Keep the applicable licenses and notices when distributing
+source or binaries.
 
-Only `pb.h` changes: the version, an opt-in unsafe decoder callback setting, and
-a fix ensuring `PB_BYTES_ARRAY_T_ALLOCSIZE` is at least the struct size. The
-common/encoder sources, license, private symbol map and reproduction recipe are
-unchanged. No decoder, generator or allocation support is added.
-
-[GHSA-fmpg-qc28-5x4x](https://github.com/nanopb/nanopb/security/advisories/GHSA-fmpg-qc28-5x4x)
-still lists `>= 0.4.9.2` as affected without a patched version, despite the 0.4.9.3
-changelog. The affected decoder is absent here, but scanner coverage and human
-security review remain outstanding. This bump is not a security clearance.
-
-### Zstd configuration
-
-Zstd's customized input is `maintenance/zstd-in.c`, from
-`DataDog/dd-trace-rb@a86f6905b5b420177228cd7f7852636c22e0e6cd:tools/zstd-update/zstd-in.c`.
-It disables threading, assembly, legacy support, tracing and strategies other than
-fast compression. It rejects internal dynamic allocations; callers supply static
-workspace. Its inherited comment saying threading is enabled is stale. The input
-includes compression/common sources only; header declarations do not imply that a
-decoder is built. The full public header is retained for source compatibility,
-not exported by this repository.
-
-`symbols.cmake` is inherited Datadog build metadata, not upstream code. It maps
-additional emitted symbols at compile time. It was generated from external
-symbol definitions (`nm -gU` in the reference); upgrades must review this map
-against the actual archive on each supported toolchain.
-
-New Datadog-authored files are `CMakeLists.txt`, this document, `manifest.json`,
-and the checks/tests/policy outside this directory. The inherited namespace
-mentions profiling for compatibility with the source snapshot; no profiling API
-or implementation is imported.
-
-## Offline build and checks
+## Build and test
 
 Requires CMake >= 3.21, a C11 compiler and, for checks/tests, Python >= 3.9.
 Run from the repository root:
@@ -70,46 +40,44 @@ cmake --build build/vendor --config Release
 ctest --test-dir build/vendor -C Release --output-on-failure --no-tests=error
 ```
 
-CTest runs the smoke test, dependency integrity check and Python tooling tests.
-For an integrity-only check, run `python3 tools/dependencies.py check`.
+CTest runs a smoke test, checks dependency file checksums and tests the maintenance
+tools. The smoke test covers the hash table, hashing, Protobuf encoding and Zstd
+compression. It does not independently decode the compressed output.
+To check dependency files without building, run `python3 tools/dependencies.py check`.
 
-The private static target has no exported include directories, install rules or
-public alias. Neither configure nor build fetches dependencies, including tests.
-The smoke test instantiates the hash table, hashes a key, encodes a protobuf
-varint and compresses a frame using caller-owned Zstd workspace. It does not
-validate profile semantics or independently decode Zstd output.
-For supported sanitizer validation, repeat in a separate build directory with
-`-DDDC_SANITIZERS=address,undefined` using the infrastructure merged in PR #8.
-Windows ASan remains separate in PR #9.
+For sanitizer checks, use a separate build directory and add
+`-DDDC_SANITIZERS=address,undefined` on supported platforms. See the
+[sanitizer instructions](../tests/sanitizers/README.md) for platform-specific
+options.
 
-## Source verification and reproduction
+## Updating dependencies
 
-Only the explicit `fetch` maintenance command uses the network. It downloads
-immutable inputs listed in `manifest.json` and rejects checksum mismatches.
-Human review must establish the authenticity of new pins/checksums from upstream;
-changing both a file and its checksum is not verification.
+[`manifest.json`](manifest.json) records exact source versions, URLs, checksums
+and the source repositories used to produce the checked-in files. Follow the
+[dependency policy](../DEPENDENCIES.md) and
+[upgrade instructions](../.pi/skills/dependency-upgrade/SKILL.md) when updating.
+
+To check that the upstream sources and our changes recreate the checked-in files:
 
 ```sh
 python3 tools/dependencies.py fetch --cache /tmp/libdd-c-upstream
 python3 tools/dependencies.py reproduce --cache /tmp/libdd-c-upstream
 ```
 
-`reproduce` is offline and verifies cached input checksums, reapplies the nanopb
-configuration and identifier substitutions, regenerates Zstd with its pinned
-`combine.py`, extracts its header, and compares the resulting bytes and licenses.
-It does not modify the checkout. Zstd generation runs from the release archive's
-`build/single_file_libs` directory:
+Only `fetch` uses the network. `reproduce` checks the downloaded files, reapplies
+our changes, regenerates Zstd using the script from the pinned release, and
+compares the results with the checked-in files without modifying them.
+CI runs the build and CTest checks, not `fetch` or full source regeneration.
+Verify new versions and checksums against upstream release information; changing
+a file and its recorded checksum does not verify where it came from.
 
-```sh
-python3 combine.py -r ../../lib -x legacy/zstd_legacy.h \
-  -o /tmp/zstd.c /absolute/path/to/vendor/maintenance/zstd-in.c
-```
+## Security status
 
-The script then performs the same namespace substitutions as nanopb, except that
-compile-time-only names in `symbols.cmake` remain unchanged in the imported text.
-CI runs the same offline integrity/build/CTest commands as humans, not the network
-fetch or full source reproduction. Reproduction is required upgrade evidence.
+Vulnerability scanning and security review are still pending. Checksums verify
+file contents, not whether the dependencies are safe.
 
-See [dependency policy](../DEPENDENCIES.md) and the
-[upgrade skill](../.pi/skills/dependency-upgrade/SKILL.md). Vulnerability scanning
-of this initial import is deferred to a follow-up, not represented as passing.
+Nanopb advisory
+[GHSA-fmpg-qc28-5x4x](https://github.com/nanopb/nanopb/security/advisories/GHSA-fmpg-qc28-5x4x)
+lists `>= 0.4.9.2` as affected without a patched version. The affected decoder is
+not included here, but the advisory still needs review for this build. See the
+[dependency policy](../DEPENDENCIES.md) for the pending scanning work.

@@ -1,33 +1,37 @@
 ---
 name: dependency-upgrade
-description: Upgrade libdd-c private dependencies with verified sources, reproducible local modifications, notices, tests and advisory review.
+description: Upgrade private dependencies by verifying sources, reapplying local changes, retaining licenses, and running tests and security checks.
 ---
 
 # Upgrade a private dependency
 
 Read `DEPENDENCIES.md`, `vendor/README.md`, `vendor/manifest.json` and the current
-diff first. Identify the dependency, reason for upgrading, supported consumers
-and owning-team reviewer. This skill uses ordinary repository checks; it does
-not replace review or provide a separate agent-only gate.
+diff first. Identify the dependency, why it needs an update, which consumers it
+must support and a reviewer from the owning team. This skill uses the same
+repository checks as a human; it does not replace review or add an agent-only
+approval step.
 
-1. **Verify sources.** Inspect the upstream release/commit, release notes, license
-   and advisories. Resolve tags to immutable commits or use a checksum-pinned
-   release archive. Establish authenticity of new hashes independently from the
-   proposed replacement files. Record upstream evidence and provenance. Do not
-   copy old checksums onto new versions or fetch during CMake configure/build.
-2. **Reproduce changes.** Inspect existing local changes before updating them.
-   For nanopb, retain the no-allocation/custom-stream settings and alteration
-   notices. For Zstd, compare the upstream single-file input against
-   `vendor/maintenance/zstd-in.c`, review the constrained strategy/static-workspace
-   settings, run the pinned upstream amalgamator and extract matching headers.
-   Review identifier substitutions and the private `symbols.cmake` map, including
-   compiler-emitted helpers. Preserve unmodified upstream sections. Update
-   `tools/dependencies.py` only when the reviewed reproduction recipe changes.
-3. **Update records.** Update pins, input/output SHA256 values and immutable source
-   URLs in `vendor/manifest.json`; update `vendor/README.md`, root
-   `LICENSE-3rdparty.csv`, `NOTICE` and applicable `vendor/licenses/` texts. Retain
-   embedded notices and record license changes. Keep upstream import/regeneration
-   in a separate commit from authored configuration/tooling changes.
+1. **Verify sources.** Check the upstream release or commit, release notes, license
+   and security advisories. Resolve release tags to exact commits, or use a release
+   archive identified by its checksum. Verify new sources and checksums against
+   upstream information, independently of the proposed replacement files. Record
+   where the source came from and how you verified it. Do not reuse checksums from
+   old versions or download dependencies during CMake configure/build.
+2. **Reapply local changes.** Inspect existing local changes before updating them.
+   For nanopb, keep heap allocation disabled, custom streams enabled and the notices
+   describing our changes. For Zstd, compare its upstream generation input with
+   `vendor/maintenance/zstd-in.c`. Check the enabled compression strategies and use
+   of caller-provided workspace. Regenerate `zstd.c` using the script from the pinned
+   Zstd release, then extract the matching headers. Review our symbol renaming and
+   the private `symbols.cmake` map, including extra symbols produced by the compiler.
+   Avoid unrelated edits to upstream code. Change `tools/dependencies.py` only if
+   the steps needed to recreate the checked-in files change, and review those steps.
+3. **Update records.** Update versions, exact commits, URLs for those source versions
+   and SHA256 checksums for downloaded and checked-in files in `vendor/manifest.json`.
+   Update `vendor/README.md`, root `LICENSE-3rdparty.csv`, `NOTICE` and the relevant
+   `vendor/licenses/` texts. Keep notices within the source and record license
+   changes. Commit imported or regenerated code separately from our configuration
+   and tooling changes.
 4. **Run the shared checks** from the root (Python >= 3.9, CMake >= 3.21, C11):
 
    ```sh
@@ -40,26 +44,27 @@ not replace review or provide a separate agent-only gate.
    ctest --test-dir build/vendor -C Release --output-on-failure --no-tests=error
    ```
 
-   Only `fetch` uses the network for dependency sources; `uvx` provisions the
-   pinned development linter. Ruff's required version and rules are in
-   `pyproject.toml`; an already-installed matching `ruff` runs the same checks.
-   Reproduction verifies cached source hashes before running upstream code.
-   CTest includes dependency integrity and Python tooling tests.
-   Repeat in a clean directory with applicable Debug/Release and sanitizer
-   configurations. Validate supported Linux/macOS/Windows builds; Windows ASan
-   infrastructure is separate in PR #9. Review archive symbols using `nm` or
-   `dumpbin` against the map; do not expose unprefixed dependency symbols. Once
-   consumers exist, run their relevant correctness/round-trip tests too. Report
-   unavailable platforms and coverage gaps explicitly.
-5. **Scan vulnerabilities.** Use the team's supported dependency/source scanner
-   on the updated inventory and sources, including embedded Zstd code. Cross-check
-   upstream advisories and GitHub Security Advisories/OSV. Record tool/version,
-   date, inputs, coverage and findings. If automatic detection cannot identify
-   vendored or amalgamated code, perform and record explicit pinned-version and
-   reachability review. Do not treat the integrity checker as a security scanner.
-   Follow `DEPENDENCIES.md` for reviewed, expiring exceptions. Initial-import
-   scanning is deferred separately; that does not waive scans for later upgrades.
-6. **Report before publishing.** Summarize exact import/local changes, license and
-   advisory results, reproduction, tests, symbol review and gaps. Obtain required
-   approvals and respect the user's commit/push/PR permissions. Do not publish a
-   clean security claim with unresolved findings or unperformed scans.
+   Only `fetch` downloads dependency sources; `uvx` installs the required Ruff
+   version when needed. Ruff's version and rules are in `pyproject.toml`; an
+   already-installed matching `ruff` runs the same checks. The `reproduce` command
+   checks cached source hashes before running scripts from the release.
+   CTest checks dependency files and runs the smoke test and Python tooling tests.
+   Repeat in clean build directories for the relevant Debug/Release and sanitizer
+   configurations. Test supported Linux/macOS/Windows builds. Use `nm` or `dumpbin`
+   to check the static library's symbols against the map; dependency symbols must
+   have the private prefix. Test existing consumers too, including encode/decode
+   round trips where relevant. List unavailable platforms and other gaps.
+5. **Scan vulnerabilities.** Use the team's supported scanner on the updated
+   dependency list and sources, including code bundled within Zstd. Check upstream
+   advisories and GitHub Security Advisories/OSV. Record the tool and version, date,
+   inputs, what was checked, findings and anything the scanner could not check.
+   If the scanner cannot recognize copied or combined source files, manually check
+   the exact versions against advisories and whether affected code can run. Record
+   the results. The integrity checker is not a security scanner. Follow
+   `DEPENDENCIES.md` for approved exceptions with expiry dates. Scanning is still
+   pending for the initial import; later upgrades still require their own scans.
+6. **Report before publishing.** Summarize the imported code, our changes, license
+   and security reviews, checks that recreate the dependency files, tests, symbol
+   checks and gaps. Get the required approvals and respect the user's permissions
+   for commits, pushes and PRs. Do not claim the dependencies are safe when scans
+   are missing or findings remain unresolved.
