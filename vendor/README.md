@@ -16,9 +16,10 @@ checked-in sources without downloading dependencies.
 - **nanopb:** Encoding only; no decoder or code generator. Heap allocation is
   disabled and custom streams are enabled.
 - **Zstd:** Compression only, with the fast compression strategy. Threading,
-  assembly, legacy support and tracing are disabled. Callers must provide the
-  workspace; internal dynamic allocations fail. The header includes declarations
-  for functions that are not built, including the decoder.
+  assembly, legacy support and tracing are disabled. Zstd does not allocate its
+  own working memory. The libdd-c code using it must supply a memory buffer.
+  Internal allocation attempts fail. The header includes declarations for
+  functions that are not built, including the decoder.
 - Dependency symbols use the `ddc_profile_private_` prefix to avoid collisions
   with other copies of these libraries. `symbols.cmake` supplies additional
   renaming rules at compile time.
