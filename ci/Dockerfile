@@ -29,6 +29,17 @@ RUN apt-get update \
     && /opt/llvm/bin/clang-tidy --version | grep -F "LLVM version ${LLVM_VERSION}" \
     && rm -rf /var/lib/apt/lists/*
 
+ARG GITLEAKS_VERSION=8.30.1
+RUN curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+        -o /tmp/gitleaks.tar.gz \
+    && echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  /tmp/gitleaks.tar.gz" \
+        | sha256sum --check \
+    && tar -xzf /tmp/gitleaks.tar.gz -C /usr/local/bin gitleaks \
+    && mkdir -p /usr/share/doc/gitleaks \
+    && tar -xzf /tmp/gitleaks.tar.gz -C /usr/share/doc/gitleaks LICENSE \
+    && gitleaks version | grep -Fx "${GITLEAKS_VERSION}" \
+    && rm /tmp/gitleaks.tar.gz
+
 ENV PATH="/opt/llvm/bin:${PATH}"
 ENV CC=clang CXX=clang++
 
