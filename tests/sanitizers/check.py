@@ -2,15 +2,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026-Present Datadog, Inc.
 """Require stable clean launches and fatal, diagnostic-bearing sanitizer faults."""
+
 import argparse
 import json
 import os
-from pathlib import Path
 import platform
 import re
 import subprocess
 import sys
-
+from pathlib import Path
 
 CLEAN_REPETITIONS = 20
 RUN_TIMEOUT_SECONDS = 60
@@ -40,8 +40,7 @@ def sanitizer_environment():
     for key in SANITIZER_OPTIONS:
         environment.pop(key, None)
     environment["ASAN_OPTIONS"] = (
-        "halt_on_error=1:abort_on_error=1:strict_string_checks=1:"
-        "detect_stack_use_after_return=1"
+        "halt_on_error=1:abort_on_error=1:strict_string_checks=1:detect_stack_use_after_return=1"
     )
     if sys.platform.startswith("linux"):
         environment["ASAN_OPTIONS"] += ":detect_leaks=1"

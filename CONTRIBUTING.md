@@ -17,6 +17,18 @@ Run the checks with the pinned toolchain image (requires Docker):
 ./ci/check-format.sh
 ```
 
+Python uses Ruff 0.17.5 with repository-wide rules in `pyproject.toml`:
+
+```sh
+uvx ruff==0.17.5 check .
+uvx ruff==0.17.5 format --check .
+python3 -m unittest discover -s tools -p 'test_*.py'
+```
+
+An installed matching `ruff` runs the same commands without `uvx`.
+See [private dependency checks](vendor/README.md) and
+[dependency policy](DEPENDENCIES.md) for vendoring and upgrade requirements.
+
 ## Portability
 
 When adding or changing code, consider the environments SDKs may target:
