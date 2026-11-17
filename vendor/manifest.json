@@ -59,9 +59,7 @@
         "release_tag": "nanopb-0.4.9.3",
         "release_tag_object": "bd0de7eeb45290fa522bf18e61fc4b2ae72757fc",
         "release_archive": "https://jpa.kapsi.fi/nanopb/download/nanopb-0.4.9.3.tar.gz",
-        "release_archive_sha256": "3dcfe9e47b7ae5f5e567ca8df7a5d1c8e43996898ad20c7ef9f61c4054b2d250",
-        "verification": "All five imported source inputs and LICENSE.txt matched the maintainer-site release archive and immutable GitHub commit independently before applying existing local changes. Tag and commit are unsigned.",
-        "local_changes": "Existing no-allocation/custom-stream configuration and identifier substitutions reproduced unchanged by tools/dependencies.py; configuration ancestry remains the reference/provenance_chain above."
+        "release_archive_sha256": "3dcfe9e47b7ae5f5e567ca8df7a5d1c8e43996898ad20c7ef9f61c4054b2d250"
       }
     },
     {
@@ -118,14 +116,6 @@
     "zstd-in.c": {
       "url": "https://raw.githubusercontent.com/DataDog/dd-trace-rb/a86f6905b5b420177228cd7f7852636c22e0e6cd/tools/zstd-update/zstd-in.c",
       "sha256": "c88054d6068c82eac95d4d7e4614ab179e7904df6cd30abe514648d60f3303c6"
-    },
-    "dd-trace-rb-LICENSE": {
-      "url": "https://raw.githubusercontent.com/DataDog/dd-trace-rb/a86f6905b5b420177228cd7f7852636c22e0e6cd/LICENSE",
-      "sha256": "399be7f8843492393a1e648ff188b6590a990731912509af04ee70f4a05d0f7a"
-    },
-    "dd-trace-rb-NOTICE": {
-      "url": "https://raw.githubusercontent.com/DataDog/dd-trace-rb/a86f6905b5b420177228cd7f7852636c22e0e6cd/NOTICE",
-      "sha256": "29ef8d396ec51be2088ade33419a9a807dc8f31358f359019524ef6625d83249"
     }
   },
   "zstd_upstream_template_sha256": "238606d9ad2cb4f40063a7def25395f31302da31c0e09727e20af0d204f87721",
@@ -133,14 +123,6 @@
     "vendor/.clang-format": {
       "sha256": "76f505b3df168e5487441a7fe79a08af1187f1ff611988ea706fc8b9f55cfec6",
       "source": "https://github.com/DataDog/libdd-c/blob/1efe5ea5be96c36bf90906a1d2efcb20e1742261/profiling/vendor/.clang-format"
-    },
-    "vendor/licenses/dd-trace-rb-NOTICE.txt": {
-      "sha256": "29ef8d396ec51be2088ade33419a9a807dc8f31358f359019524ef6625d83249",
-      "source": "https://github.com/DataDog/libdd-c/blob/1efe5ea5be96c36bf90906a1d2efcb20e1742261/profiling/licenses/dd-trace-rb-NOTICE.txt"
-    },
-    "vendor/licenses/dd-trace-rb.txt": {
-      "sha256": "399be7f8843492393a1e648ff188b6590a990731912509af04ee70f4a05d0f7a",
-      "source": "https://github.com/DataDog/libdd-c/blob/1efe5ea5be96c36bf90906a1d2efcb20e1742261/profiling/licenses/dd-trace-rb.txt"
     },
     "vendor/licenses/nanopb.txt": {
       "sha256": "e2f2fc8fe3faa7dcb09dbe995db48c6ec5c1f72705db915101e4a83fed44f66d",

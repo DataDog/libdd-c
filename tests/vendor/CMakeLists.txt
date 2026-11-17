@@ -10,7 +10,9 @@ target_link_libraries(ddc_vendor_smoke PRIVATE ddc_private_dependencies)
 ddc_instrument(ddc_vendor_smoke)
 add_test(NAME vendor-smoke COMMAND ddc_vendor_smoke)
 
-find_package(Python3 REQUIRED COMPONENTS Interpreter)
+find_package(Python3 3.9 REQUIRED COMPONENTS Interpreter)
 add_test(NAME vendor-integrity COMMAND "${Python3_EXECUTABLE}"
   "${PROJECT_SOURCE_DIR}/tools/dependencies.py" check)
-set_tests_properties(vendor-smoke vendor-integrity PROPERTIES TIMEOUT 30)
+add_test(NAME vendor-tool-tests COMMAND "${Python3_EXECUTABLE}" -m unittest discover
+  -s "${PROJECT_SOURCE_DIR}/tools" -p "test_*.py")
+set_tests_properties(vendor-smoke vendor-integrity vendor-tool-tests PROPERTIES TIMEOUT 30)

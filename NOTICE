@@ -9,5 +9,3 @@ for origins and copyrights, and vendor/licenses/ for the complete license texts.
 Embedded notices in the vendored sources also apply, including Zstandard's
 bundled components, which additionally credit Copyright (c) 2016 Tino Reichardt
 and Copyright (c) Yann Collet - Meta Platforms, Inc.
-The dd-trace-rb snapshot license and NOTICE are retained
-in vendor/licenses/dd-trace-rb*.txt as provenance of the inherited configuration.

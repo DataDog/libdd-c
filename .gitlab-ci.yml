@@ -56,11 +56,11 @@ check-format:
     - bash ci/check-format.sh --native
 
 python-lint:
-  image:
-    name: ghcr.io/astral-sh/ruff:0.17.5-alpine
+  image: registry.ddbuild.io/images/mirror/python:3.12-slim-bookworm@sha256:0f086103b026048cc50cb5da25ec435c023c5241a83fc44daea593377abc61c4
   needs: []
   tags: ["arch:amd64"]
   script:
+    - python -m pip install --disable-pip-version-check --no-deps ruff==0.17.5
     - ruff check .
     - ruff format --check .
 
@@ -69,8 +69,6 @@ vendor-dependencies:
   needs: []
   tags: ["arch:amd64"]
   script:
-    - python3 tools/dependencies.py check
-    - python3 -m unittest discover -s tools -p 'test_*.py'
     - cmake -S . -B build/vendor -DDDC_BUILD_VENDOR_TESTS=ON -DCMAKE_BUILD_TYPE=Release
     - cmake --build build/vendor
     - ctest --test-dir build/vendor --output-on-failure --no-tests=error

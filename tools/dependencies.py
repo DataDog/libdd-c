@@ -113,8 +113,6 @@ def reproduce(manifest, cache):
         )
         compare(f"vendor/{name}", text.encode())
     compare("vendor/licenses/nanopb.txt", inputs["nanopb-LICENSE.txt"])
-    compare("vendor/licenses/dd-trace-rb.txt", inputs["dd-trace-rb-LICENSE"])
-    compare("vendor/licenses/dd-trace-rb-NOTICE.txt", inputs["dd-trace-rb-NOTICE"])
     compare("vendor/maintenance/zstd-in.c", inputs["zstd-in.c"])
 
     with tempfile.TemporaryDirectory(prefix="ddc-zstd-") as directory:

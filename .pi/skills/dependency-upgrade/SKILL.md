@@ -31,13 +31,11 @@ not replace review or provide a separate agent-only gate.
 4. **Run the shared checks** from the root (Python >= 3.9, CMake >= 3.21, C11):
 
    ```sh
-   python3 tools/dependencies.py check
    python3 tools/dependencies.py fetch --cache /tmp/libdd-c-upstream
    python3 tools/dependencies.py reproduce --cache /tmp/libdd-c-upstream
    uvx ruff==0.17.5 check .
    uvx ruff==0.17.5 format --check .
-   python3 -m unittest discover -s tools -p 'test_*.py'
-   cmake -S . -B build/vendor -DDDC_BUILD_VENDOR_TESTS=ON
+   cmake -S . -B build/vendor -DDDC_BUILD_VENDOR_TESTS=ON -DCMAKE_BUILD_TYPE=Release
    cmake --build build/vendor --config Release
    ctest --test-dir build/vendor -C Release --output-on-failure --no-tests=error
    ```
@@ -46,6 +44,7 @@ not replace review or provide a separate agent-only gate.
    pinned development linter. Ruff's required version and rules are in
    `pyproject.toml`; an already-installed matching `ruff` runs the same checks.
    Reproduction verifies cached source hashes before running upstream code.
+   CTest includes dependency integrity and Python tooling tests.
    Repeat in a clean directory with applicable Debug/Release and sanitizer
    configurations. Validate supported Linux/macOS/Windows builds; Windows ASan
    infrastructure is separate in PR #9. Review archive symbols using `nm` or

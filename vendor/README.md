@@ -6,6 +6,8 @@ public headers, schema, benchmarks or decoder. Nanopb has since been upgraded
 directly from upstream as described below. Other C/header files, licenses,
 `.clang-format` and `symbols.cmake` remain unchanged copies from that reference.
 `maintenance/zstd-in.c` is an unchanged copy from the pinned dd-trace-rb source.
+Datadog-owned configuration uses the root Apache-2.0 LICENSE and Datadog NOTICE;
+`licenses/` contains only third-party licenses.
 `manifest.json` records every imported file's SHA256 and immutable source URL,
 direct upstream inputs/checksums, and the intermediate dd-win-prof/dd-trace-rb pins.
 Checksums establish byte identity, not trustworthiness or absence of vulnerabilities.
@@ -19,29 +21,24 @@ Checksums establish byte identity, not trustworthiness or absence of vulnerabili
 | nanopb 0.4.9.3 | `nanopb/nanopb@93550bb52a6216a7396d0a168a42b3a88223d811` | Only common/encode files. `pb.h` forces allocation off and retains custom streams. Function identifiers are prefixed `ddc_profile_private_`, including occurrences in comments. Actual include filenames remain unchanged. No generator or decoder. |
 | Zstandard 1.5.7 | Release archive, SHA256 `eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3` | Constrained amalgamation and private symbol prefixing. `zstd.h` extracts the embedded error/public header sections, preserving the reference's markers and whitespace. BSD-3-Clause selected from upstream's dual license. |
 
-### Nanopb 0.4.9.3 upgrade provenance
+### Nanopb update
 
-The stable LTS patch release is listed on the [maintainer download page](https://jpa.kapsi.fi/nanopb/download/)
-with release date 2026-11-11. The annotated tag `nanopb-0.4.9.3`
-(`bd0de7eeb45290fa522bf18e61fc4b2ae72757fc`) resolves to the commit above;
-the tag and commit are unsigned. All five source inputs and `LICENSE.txt` from
-that immutable GitHub commit were independently compared with the
-[maintainer release archive](https://jpa.kapsi.fi/nanopb/download/nanopb-0.4.9.3.tar.gz),
-SHA256 `3dcfe9e47b7ae5f5e567ca8df7a5d1c8e43996898ad20c7ef9f61c4054b2d250`.
-The Zlib license, copyright and embedded alteration notices are unchanged.
+The [maintainer download page](https://jpa.kapsi.fi/nanopb/download/) lists 0.4.9.3
+as stable LTS. Its unsigned tag resolves to the pin above. All five source inputs
+and `LICENSE.txt` matched both that commit and the maintainer release archive;
+the tag object, archive URL and SHA256 are recorded in `manifest.json`.
 
-Only `pb.h` changes bytes: upstream updates the version, documents the newly
-opt-in unsafe decoder callbacks, and ensures `PB_BYTES_ARRAY_T_ALLOCSIZE` is at
-least the struct size. Common/encoder sources and the private symbol map are
-unchanged. No decoder or generator is imported. The existing reproduction recipe
-in `tools/dependencies.py` applies unchanged; the commands below verify the new
-inputs and reapply the inherited configuration and identifier substitutions.
+Only `pb.h` changes: the version, an opt-in unsafe decoder callback setting, and
+a fix ensuring `PB_BYTES_ARRAY_T_ALLOCSIZE` is at least the struct size. The
+common/encoder sources, license, private symbol map and reproduction recipe are
+unchanged. No decoder, generator or allocation support is added.
 
-The upstream changelog lists decoder/security fixes. Advisory metadata for
-GHSA-fmpg-qc28-5x4x still lists `>= 0.4.9.2` as affected without a patched version,
-despite the 0.4.9.3 changelog. Do not infer a clean security result from this bump:
-this build excludes `pb_decode.c` and forces allocation off, but scanner coverage
-and owning-team/security review remain necessary before publishing an upgrade.
+[GHSA-fmpg-qc28-5x4x](https://github.com/nanopb/nanopb/security/advisories/GHSA-fmpg-qc28-5x4x)
+still lists `>= 0.4.9.2` as affected without a patched version, despite the 0.4.9.3
+changelog. The affected decoder is absent here, but scanner coverage and human
+security review remain outstanding. This bump is not a security clearance.
+
+### Zstd configuration
 
 Zstd's customized input is `maintenance/zstd-in.c`, from
 `DataDog/dd-trace-rb@a86f6905b5b420177228cd7f7852636c22e0e6cd:tools/zstd-update/zstd-in.c`.
@@ -68,11 +65,13 @@ Requires CMake >= 3.21, a C11 compiler and, for checks/tests, Python >= 3.9.
 Run from the repository root:
 
 ```sh
-python3 tools/dependencies.py check
-cmake -S . -B build/vendor -DDDC_BUILD_VENDOR_TESTS=ON
+cmake -S . -B build/vendor -DDDC_BUILD_VENDOR_TESTS=ON -DCMAKE_BUILD_TYPE=Release
 cmake --build build/vendor --config Release
-ctest --test-dir build/vendor -C Release --output-on-failure
+ctest --test-dir build/vendor -C Release --output-on-failure --no-tests=error
 ```
+
+CTest runs the smoke test, dependency integrity check and Python tooling tests.
+For an integrity-only check, run `python3 tools/dependencies.py check`.
 
 The private static target has no exported include directories, install rules or
 public alias. Neither configure nor build fetches dependencies, including tests.

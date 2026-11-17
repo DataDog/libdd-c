@@ -22,10 +22,10 @@ Python uses Ruff 0.17.5 with repository-wide rules in `pyproject.toml`:
 ```sh
 uvx ruff==0.17.5 check .
 uvx ruff==0.17.5 format --check .
-python3 -m unittest discover -s tools -p 'test_*.py'
 ```
 
 An installed matching `ruff` runs the same commands without `uvx`.
+Dependency integrity and Python tooling tests run through CTest.
 See [private dependency checks](vendor/README.md) and
 [dependency policy](DEPENDENCIES.md) for vendoring and upgrade requirements.
 
