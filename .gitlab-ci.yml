@@ -7,7 +7,7 @@ stages:
 
 variables:
   LLVM_VERSION: "20.1.8"
-  CI_IMAGE: "registry.ddbuild.io/ci/libdd-c@sha256:89077fdd85099fd145c22c8ceb3a3bb7377e70ab0fe822b279c2b7469e9b6bca"
+  CI_IMAGE: "registry.ddbuild.io/ci/libdd-c@sha256:8447056f534d3ee2f1f5fd4296958710e59ae14bc5e5b072a740076dec951541"
 
 default:
   retry:
@@ -56,7 +56,7 @@ check-format:
     - bash ci/check-format.sh --native
 
 check-secrets:
-  image: ${CI_IMAGE}
+  image: registry.ddbuild.io/images/snoop-secret-scanner@sha256:012826b7d856ecd67dbe6fe12040871f4e6da9093297b7c7ed36ca14ba0161e5
   needs: []
   tags: ["arch:amd64"]
   variables:
