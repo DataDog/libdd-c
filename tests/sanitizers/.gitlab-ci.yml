@@ -27,7 +27,7 @@ sanitizer-runtime-linux:
     expire_in: 1 week
 
 sanitizer-runtime-macos:
-  image: "486234852809.dkr.ecr.us-east-1.amazonaws.com/ci/ci-platform-machine-images/tart-vm:dd-trace-py-sonoma-latest"
+  image: "486234852809.dkr.ecr.us-east-1.amazonaws.com/ci/ci-platform-machine-images/tart-vm@sha256:41aef3b38cfea89eacb9ee8d9be97014cc670e943417206c575fc7d27a7a742b"
   tags: ["macos:tart"]
   timeout: 15m
   variables:
