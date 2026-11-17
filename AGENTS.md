@@ -5,8 +5,8 @@
 
 ## macOS sanitizer validation
 
-- Use `/usr/bin/clang`, `/usr/bin/clang++` and `-DDDC_SANITIZERS=undefined`.
+- Use `-DDDC_SANITIZERS=undefined` for local sanitizer validation.
   See the macOS commands in [tests/sanitizers/README.md](tests/sanitizers/README.md).
-- Run ASan and leak checks in the pinned Linux CI image, not natively on macOS.
+- Use CI for ASan validation and Linux CI for leak checks.
 - Use a fresh build directory when changing compilers or sanitizer configuration,
   and bound local CTest runs with `--timeout 60`.

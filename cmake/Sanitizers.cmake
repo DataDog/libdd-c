@@ -6,12 +6,6 @@ set_property(CACHE DDC_SANITIZERS PROPERTY STRINGS "" address undefined address,
 if(NOT DDC_SANITIZERS MATCHES "^(|address|undefined|address,undefined)$")
   message(FATAL_ERROR "Invalid DDC_SANITIZERS=${DDC_SANITIZERS}")
 endif()
-if(APPLE AND DDC_SANITIZERS MATCHES "address")
-  message(FATAL_ERROR
-    "For native macOS validation, use -DDDC_SANITIZERS=undefined "
-    "with /usr/bin/clang and /usr/bin/clang++. "
-    "For ASan and leak checks, use the pinned Linux CI image.")
-endif()
 
 function(ddc_instrument target)
   if(NOT DDC_SANITIZERS)

@@ -26,6 +26,39 @@ sanitizer-runtime-linux:
       - .sanitizers/linux/*.sample.txt
     expire_in: 1 week
 
+sanitizer-runtime-macos:
+  image: "486234852809.dkr.ecr.us-east-1.amazonaws.com/ci/ci-platform-machine-images/tart-vm:dd-trace-py-sonoma-latest"
+  tags: ["macos:tart"]
+  timeout: 15m
+  variables:
+    TART_EXECUTOR_SHELL: "/bin/bash -l"
+  parallel:
+    matrix:
+      - DDC_SANITIZERS: ["address", "undefined", "address,undefined"]
+  script:
+    - sw_vers
+    - uname -m
+    - cmake --version
+    - clang --version
+    - python3 --version
+    - >-
+      cmake -S tests/sanitizers -B .sanitizers/macos
+      -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+      -DDDC_SANITIZERS="${DDC_SANITIZERS}"
+    - cmake --build .sanitizers/macos --verbose
+    - ctest --test-dir .sanitizers/macos --output-on-failure --no-tests=error
+  artifacts:
+    when: always
+    paths:
+      - .sanitizers/macos/results.json
+      - .sanitizers/macos/identity.txt
+      - .sanitizers/macos/CMakeCache.txt
+      - .sanitizers/macos/compile_commands.json
+      - .sanitizers/macos/CMakeFiles/CMakeConfigureLog.yaml
+      - .sanitizers/macos/Testing/Temporary/
+      - .sanitizers/macos/*.sample.txt
+    expire_in: 1 week
+
 sanitizer-runtime-windows:
   tags: ["windows-v2:2022"]
   timeout: 15m
