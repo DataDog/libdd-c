@@ -7,7 +7,7 @@ stages:
 
 variables:
   LLVM_VERSION: "20.1.8"
-  CI_IMAGE: "registry.ddbuild.io/ci/libdd-c@sha256:8447056f534d3ee2f1f5fd4296958710e59ae14bc5e5b072a740076dec951541"
+  CI_IMAGE: "registry.ddbuild.io/ci/libdd-c@sha256:86248169cda5f47e5f9e7901d15a644ac0274b34236cca55d4d817b3850f9744"
 
 default:
   retry:
@@ -54,6 +54,14 @@ check-format:
   tags: ["arch:amd64"]
   script:
     - bash ci/check-format.sh --native
+
+python-lint:
+  image: ${CI_IMAGE}
+  needs: []
+  tags: ["arch:amd64"]
+  script:
+    - ruff check .
+    - ruff format --check .
 
 sanitizers:
   needs: []
