@@ -2,15 +2,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026-Present Datadog, Inc.
 """Require stable clean launches and fatal, diagnostic-bearing sanitizer faults."""
+
 import argparse
 import json
 import os
-from pathlib import Path
 import platform
 import re
 import subprocess
 import sys
-
+from pathlib import Path
 
 CLEAN_REPETITIONS = 20
 RUN_TIMEOUT_SECONDS = 60
@@ -35,21 +35,20 @@ def parse_arguments():
     return args, executables
 
 
-def sanitizer_environment():
+def sanitizer_environment(sanitizers):
     environment = os.environ.copy()
     for key in SANITIZER_OPTIONS:
         environment.pop(key, None)
     environment["ASAN_OPTIONS"] = (
-        "halt_on_error=1:abort_on_error=1:strict_string_checks=1:"
-        "detect_stack_use_after_return=1"
+        "halt_on_error=1:abort_on_error=1:strict_string_checks=1:detect_stack_use_after_return=1"
     )
     if sys.platform.startswith("linux"):
         environment["ASAN_OPTIONS"] += ":detect_leaks=1"
     environment["UBSAN_OPTIONS"] = "halt_on_error=1:print_stacktrace=1"
     environment["LSAN_OPTIONS"] = "exitcode=23"
-    if environment.get("ASAN_SYMBOLIZER_PATH"):
+    if "undefined" in sanitizers and environment.get("ASAN_SYMBOLIZER_PATH"):
         environment["UBSAN_OPTIONS"] += (
-            ":external_symbolizer_path=" + environment["ASAN_SYMBOLIZER_PATH"]
+            ':external_symbolizer_path="' + environment["ASAN_SYMBOLIZER_PATH"] + '"'
         )
     return environment
 
@@ -158,7 +157,7 @@ def run_controls(cases, environment, report, output):
 
 def main():
     args, executables = parse_arguments()
-    environment = sanitizer_environment()
+    environment = sanitizer_environment(args.sanitizers)
     report = create_report(args, environment)
     try:
         cases = control_cases(executables, args.sanitizers)

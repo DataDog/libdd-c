@@ -7,7 +7,7 @@ stages:
 
 variables:
   LLVM_VERSION: "20.1.8"
-  CI_IMAGE: "registry.ddbuild.io/ci/libdd-c@sha256:8447056f534d3ee2f1f5fd4296958710e59ae14bc5e5b072a740076dec951541"
+  CI_IMAGE: "registry.ddbuild.io/ci/libdd-c@sha256:86248169cda5f47e5f9e7901d15a644ac0274b34236cca55d4d817b3850f9744"
 
 default:
   retry:
@@ -54,6 +54,23 @@ check-format:
   tags: ["arch:amd64"]
   script:
     - bash ci/check-format.sh --native
+
+check-secrets:
+  image: registry.ddbuild.io/images/snoop-secret-scanner@sha256:012826b7d856ecd67dbe6fe12040871f4e6da9093297b7c7ed36ca14ba0161e5
+  needs: []
+  tags: ["arch:amd64"]
+  variables:
+    GIT_DEPTH: "0"
+  script:
+    - gitleaks git --log-opts=HEAD --redact=100 --no-banner
+
+python-lint:
+  image: ${CI_IMAGE}
+  needs: []
+  tags: ["arch:amd64"]
+  script:
+    - ruff check .
+    - ruff format --check .
 
 vendor-dependencies:
   image: ${CI_IMAGE}
