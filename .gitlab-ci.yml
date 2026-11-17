@@ -55,6 +55,15 @@ check-format:
   script:
     - bash ci/check-format.sh --native
 
+check-secrets:
+  image: registry.ddbuild.io/images/snoop-secret-scanner@sha256:012826b7d856ecd67dbe6fe12040871f4e6da9093297b7c7ed36ca14ba0161e5
+  needs: []
+  tags: ["arch:amd64"]
+  variables:
+    GIT_DEPTH: "0"
+  script:
+    - gitleaks git --log-opts=HEAD --redact=100 --no-banner
+
 python-lint:
   image: ${CI_IMAGE}
   needs: []
