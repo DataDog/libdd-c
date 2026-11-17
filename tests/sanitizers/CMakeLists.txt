@@ -25,8 +25,15 @@ file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/executables-$<CONFIG>.txt"
   CONTENT "$<TARGET_FILE:control_clean>\n$<TARGET_FILE:control_clean_cpp>\n$<TARGET_FILE:control_heap>\n$<TARGET_FILE:control_overflow>\n$<TARGET_FILE:control_leak>\n")
 get_filename_component(compiler_directory "${CMAKE_C_COMPILER}" DIRECTORY)
 find_program(ddc_symbolizer NAMES llvm-symbolizer HINTS "${compiler_directory}")
-execute_process(COMMAND "${CMAKE_C_COMPILER}" --print-resource-dir
-  OUTPUT_VARIABLE runtime_directory OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+if(CMAKE_C_COMPILER_ID STREQUAL "MSVC")
+  find_file(asan_runtime NAMES clang_rt.asan_dynamic-x86_64.dll
+    PATHS "${compiler_directory}" NO_DEFAULT_PATH REQUIRED)
+  file(SHA256 "${asan_runtime}" runtime_sha256)
+  set(runtime_directory "${asan_runtime} (SHA256=${runtime_sha256})")
+else()
+  execute_process(COMMAND "${CMAKE_C_COMPILER}" --print-resource-dir
+    OUTPUT_VARIABLE runtime_directory OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+endif()
 if(APPLE)
   execute_process(COMMAND xcrun --show-sdk-version
     OUTPUT_VARIABLE sdk_version OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
@@ -41,4 +48,8 @@ add_test(NAME sanitizer_runtime COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT
 set_tests_properties(sanitizer_runtime PROPERTIES TIMEOUT 300)
 if(ddc_symbolizer)
   set_tests_properties(sanitizer_runtime PROPERTIES ENVIRONMENT "ASAN_SYMBOLIZER_PATH=${ddc_symbolizer}")
+endif()
+if(CMAKE_C_COMPILER_ID STREQUAL "MSVC")
+  string(REPLACE ";" "\\;" runtime_path "${compiler_directory};$ENV{PATH}")
+  set_property(TEST sanitizer_runtime APPEND PROPERTY ENVIRONMENT "PATH=${runtime_path}")
 endif()
