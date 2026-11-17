@@ -18,8 +18,8 @@ checked-in sources without downloading dependencies.
 - **Zstd:** Compression only, with the fast compression strategy. Threading,
   assembly, legacy support and tracing are disabled. Zstd does not allocate its
   own working memory. The libdd-c code using it must supply a memory buffer.
-  Internal allocation attempts fail. The header includes declarations for
-  functions that are not built, including the decoder.
+  Internal allocation attempts fail. The generated header exposes only the context
+  initialization, one-shot compression and error-checking functions used here.
 - Dependency symbols use the `ddc_profile_private_` prefix to avoid collisions
   with other copies of these libraries. `symbols.cmake` supplies additional
   renaming rules at compile time.
@@ -68,6 +68,9 @@ python3 tools/dependencies.py reproduce --cache /tmp/libdd-c-upstream
 Only `fetch` uses the network. `reproduce` checks the downloaded files, reapplies
 our changes, regenerates Zstd using the script from the pinned release, and
 compares the results with the checked-in files without modifying them.
+For Zstd changes, `generate-zstd --cache /tmp/libdd-c-upstream` writes the generated
+C/header files and refreshes their checksums and the configuration checksum.
+The recipe and header declaration lists are in `tools/zstd_vendor.py`.
 CI runs the build and CTest checks, not `fetch` or full source regeneration.
 Verify new versions and checksums against upstream release information; changing
 a file and its recorded checksum does not verify where it came from.

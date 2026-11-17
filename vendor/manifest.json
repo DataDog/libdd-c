@@ -112,10 +112,6 @@
     "zstd.tar.gz": {
       "url": "https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz",
       "sha256": "eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3"
-    },
-    "zstd-in.c": {
-      "url": "https://raw.githubusercontent.com/DataDog/dd-trace-rb/a86f6905b5b420177228cd7f7852636c22e0e6cd/tools/zstd-update/zstd-in.c",
-      "sha256": "c88054d6068c82eac95d4d7e4614ab179e7904df6cd30abe514648d60f3303c6"
     }
   },
   "zstd_upstream_template_sha256": "238606d9ad2cb4f40063a7def25395f31302da31c0e09727e20af0d204f87721",
@@ -141,8 +137,9 @@
       "source": "https://github.com/DataDog/libdd-c/blob/1efe5ea5be96c36bf90906a1d2efcb20e1742261/profiling/licenses/zstd.txt"
     },
     "vendor/maintenance/zstd-in.c": {
-      "sha256": "c88054d6068c82eac95d4d7e4614ab179e7904df6cd30abe514648d60f3303c6",
-      "source": "https://github.com/DataDog/dd-trace-rb/blob/a86f6905b5b420177228cd7f7852636c22e0e6cd/tools/zstd-update/zstd-in.c"
+      "sha256": "eae73eded8ee9e382d79ddf714d9a40b6f4e7fa62b1632b13440d02e4429d4b9",
+      "source": "https://github.com/DataDog/dd-trace-rb/blob/a86f6905b5b420177228cd7f7852636c22e0e6cd/tools/zstd-update/zstd-in.c",
+      "local_changes": "Disable tracing headers and omit unused compressor/threading sources. Maintained locally."
     },
     "vendor/pb.h": {
       "sha256": "3309b848de7e46a5c3309d91026eac95ead736a90baa37616c0208db7ae9c7b2",
@@ -177,12 +174,14 @@
       "source": "https://github.com/DataDog/libdd-c/blob/1efe5ea5be96c36bf90906a1d2efcb20e1742261/profiling/vendor/verstable.h"
     },
     "vendor/zstd.c": {
-      "sha256": "6414c34f1a1f59154aa6e8017ae0646932659047cf991c8e189bc2e154914c2c",
-      "source": "https://github.com/DataDog/libdd-c/blob/1efe5ea5be96c36bf90906a1d2efcb20e1742261/profiling/vendor/zstd.c"
+      "sha256": "6e004ab9a4023eafb4526d40061f7fafb00d73519ac852674a5b875105e0bf41",
+      "source": "https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz",
+      "generated_by": "tools/dependencies.py generate-zstd"
     },
     "vendor/zstd.h": {
-      "sha256": "7a0131afe891650fe715b03e7bb10e85546c4586ed2c672fdc7d5719e5fba17b",
-      "source": "https://github.com/DataDog/libdd-c/blob/1efe5ea5be96c36bf90906a1d2efcb20e1742261/profiling/vendor/zstd.h"
+      "sha256": "d109e0edb876f63dfa6cfedcd4862e0c0126f97cca6ef2fb140412ed6049efa4",
+      "source": "https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz",
+      "generated_by": "tools/dependencies.py generate-zstd (declarations selected by tools/zstd_vendor.py)"
     }
   }
 }

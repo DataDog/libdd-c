@@ -6,15 +6,15 @@
 import argparse
 import csv
 import hashlib
-import io
 import json
 import re
 import subprocess
 import sys
 import tarfile
-import tempfile
 import urllib.request
 from pathlib import Path
+
+import zstd_vendor
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "vendor/manifest.json"
@@ -70,8 +70,7 @@ def fetch(manifest, cache):
         print(f"Fetched and verified {name}")
 
 
-def reproduce(manifest, cache):
-    inputs = {name: source_bytes(manifest, cache, name) for name in manifest["inputs"]}
+def prefix_symbols(text):
     mapping = (ROOT / "vendor/symbols.cmake").read_text()
     names = set(re.findall(r"\b(\w+)=ddc_profile_private_\1\b", mapping))
     # These names are mapped only at compile time in the reference import.
@@ -81,8 +80,35 @@ def reproduce(manifest, cache):
     }
     pattern = r"\b(" + "|".join(sorted(names, key=len, reverse=True)) + r")\b"
 
-    def prefix(data):
-        return re.sub(pattern, r"ddc_profile_private_\1", data)
+    return re.sub(pattern, r"ddc_profile_private_\1", text)
+
+
+def zstd_outputs(manifest, cache):
+    archive = source_bytes(manifest, cache, "zstd.tar.gz")
+    version = next(item["version"] for item in manifest["components"] if item["name"] == "zstd")
+    with zstd_vendor.source_tree(
+        archive, version, manifest["zstd_upstream_template_sha256"]
+    ) as source:
+        require(
+            (ROOT / "vendor/licenses/zstd.txt").read_bytes() == (source / "LICENSE").read_bytes(),
+            "Upstream Zstd license changed",
+        )
+        generated = zstd_vendor.generate(source, ROOT / "vendor/maintenance/zstd-in.c")
+    return {name: prefix_symbols(text).encode("utf-8") for name, text in generated.items()}
+
+
+def generate_zstd(manifest, cache):
+    for name, data in zstd_outputs(manifest, cache).items():
+        (ROOT / name).write_bytes(data)
+        manifest["files"][name]["sha256"] = digest(data)
+    configuration = "vendor/maintenance/zstd-in.c"
+    manifest["files"][configuration]["sha256"] = digest((ROOT / configuration).read_bytes())
+    MANIFEST.write_bytes((json.dumps(manifest, indent=2) + "\n").encode("utf-8"))
+    check(manifest)
+
+
+def reproduce(manifest, cache):
+    inputs = {name: source_bytes(manifest, cache, name) for name in manifest["inputs"]}
 
     def compare(name, data):
         require((ROOT / name).read_bytes() == data, f"Reproduction mismatch: {name}")
@@ -108,77 +134,27 @@ def reproduce(manifest, cache):
                 old
                 + "/* dd-win-prof: enable custom streams for incremental Zstd compression. */\n",
             )
-        text = prefix(text).replace(
+        text = prefix_symbols(text).replace(
             '#include "ddc_profile_private_pb_encode.h"', '#include "pb_encode.h"'
         )
         compare(f"vendor/{name}", text.encode())
     compare("vendor/licenses/nanopb.txt", inputs["nanopb-LICENSE.txt"])
-    compare("vendor/maintenance/zstd-in.c", inputs["zstd-in.c"])
-
-    with tempfile.TemporaryDirectory(prefix="ddc-zstd-") as directory:
-        base = Path(directory).resolve()
-        with tarfile.open(fileobj=io.BytesIO(inputs["zstd.tar.gz"])) as archive:
-            # Only the library, amalgamator and license are needed.
-            members = [
-                member
-                for member in archive.getmembers()
-                if member.name == "zstd-1.5.7/LICENSE"
-                or member.name.startswith(("zstd-1.5.7/lib/", "zstd-1.5.7/build/single_file_libs/"))
-            ]
-            for member in members:
-                target = (base / member.name).resolve()
-                require(target.is_relative_to(base), f"Unsafe archive path: {member.name}")
-                require(
-                    member.isfile() or member.isdir(), f"Unsupported archive entry: {member.name}"
-                )
-            archive.extractall(base, members=members)
-        zstd = base / "zstd-1.5.7"
-        compare("vendor/licenses/zstd.txt", (zstd / "LICENSE").read_bytes())
-        single = zstd / "build/single_file_libs"
-        require(
-            digest((single / "zstd-in.c").read_bytes())
-            == manifest["zstd_upstream_template_sha256"],
-            "Upstream Zstd template changed",
-        )
-        output = base / "zstd.c"
-        subprocess.run(
-            [
-                sys.executable,
-                "combine.py",
-                "-r",
-                "../../lib",
-                "-x",
-                "legacy/zstd_legacy.h",
-                "-o",
-                str(output),
-                str(ROOT / "vendor/maintenance/zstd-in.c"),
-            ],
-            cwd=single,
-            check=True,
-            capture_output=True,
-        )
-        text = prefix(output.read_text(encoding="utf-8"))
-        compare("vendor/zstd.c", text.encode())
-        header = "/* dd-win-prof: headers extracted verbatim from pinned amalgamation. */\n"
-        for name in ("zstd_errors.h", "zstd.h"):
-            start = f"/**** start inlining ../{name} ****/"
-            end = f"/**** ended inlining ../{name} ****/"
-            require(text.count(start) == text.count(end) == 1, f"Header markers changed: {name}")
-            header += text[text.index(start) : text.index(end)] + "\n"
-        compare("vendor/zstd.h", header.encode())
+    for name, data in zstd_outputs(manifest, cache).items():
+        compare(name, data)
     print("Reproduced all dependency C/header files, Zstd configuration and license texts")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("check", "fetch", "reproduce"))
-    parser.add_argument(
-        "--cache", type=Path, help="Verified upstream input directory (fetch/reproduce)"
-    )
+    parser.add_argument("command", choices=("check", "fetch", "reproduce", "generate-zstd"))
+    parser.add_argument("--cache", type=Path, help="Verified upstream input directory")
     args = parser.parse_args()
     if args.command != "check" and args.cache is None:
-        parser.error("--cache is required for fetch/reproduce")
+        parser.error("--cache is required for fetch/reproduce/generate-zstd")
     manifest = json.loads(MANIFEST.read_text())
+    if args.command == "generate-zstd":
+        generate_zstd(manifest, args.cache)
+        return
     check(manifest)
     if args.command == "fetch":
         fetch(manifest, args.cache)
