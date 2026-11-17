@@ -1,0 +1,2 @@
+# Preserve imported checksums on Windows as well as Unix.
+vendor/** -text

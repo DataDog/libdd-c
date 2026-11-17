@@ -1,1 +1,5 @@
 Component,Origin,License,Copyright
+Verstable 2.2.1,https://github.com/JacksonAllan/Verstable/tree/dd83033fb72736a1d2332e43b84b7794b5d19635,MIT,Copyright (c) 2023-2025 Jackson L. Allan
+rapidhash V3,https://github.com/Nicoshev/rapidhash/tree/bc4b4baa48a15ff52ff4725e1ccdcda62815221c,MIT,Copyright (C) 2025 Nicolas De Carli
+nanopb 0.4.9.2,https://github.com/nanopb/nanopb/tree/160d4f09e5fabb2b66aa2dea32d4f38ace2c4b3f,Zlib,Copyright (c) 2011 Petteri Aimonen
+Zstandard 1.5.7,https://github.com/facebook/zstd/tree/v1.5.7,BSD-3-Clause,Copyright (c) Meta Platforms Inc. and affiliates; embedded component notices retained

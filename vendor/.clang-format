@@ -1,0 +1,4 @@
+# Keep pinned third-party source formatting intact.
+BasedOnStyle: InheritParentConfig
+DisableFormat: true
+SortIncludes: Never
