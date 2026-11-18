@@ -72,6 +72,15 @@ python-lint:
     - ruff check .
     - ruff format --check .
 
+vendor-dependencies:
+  image: ${CI_IMAGE}
+  needs: []
+  tags: ["arch:amd64"]
+  script:
+    - cmake -S . -B build/vendor -DDDC_BUILD_VENDOR_TESTS=ON -DCMAKE_BUILD_TYPE=Release
+    - cmake --build build/vendor
+    - ctest --test-dir build/vendor --output-on-failure --no-tests=error
+
 sanitizers:
   needs: []
   trigger:

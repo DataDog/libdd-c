@@ -30,6 +30,10 @@ packages during lint jobs. After changing `ci/Dockerfile`, use `build-ci-image`
 to build and sign the image, then update `CI_IMAGE` to the signed digest printed
 by that job. A successful local Docker pull does not validate runner signatures.
 
+Dependency integrity and Python tooling tests run through CTest.
+See [private dependency checks](vendor/README.md) and
+[dependency policy](DEPENDENCIES.md) for vendoring and upgrade requirements.
+
 ## Portability
 
 When adding or changing code, consider the environments SDKs may target:
