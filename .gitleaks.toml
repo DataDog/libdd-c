@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026-Present Datadog, Inc.
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "generic-api-key"
+
+[rules.allowlist]
+description = "xxHash AVX-512 shifts, not credentials (Zstd 1.5.7 lib/common/xxhash.h:4913,4962)."
+regexTarget = "line"
+regexes = [
+  '''^\s*__m512i const data_key_lo = _mm512_srli_epi64 \(data_key, 32\);\s*$''',
+  '''^\s*__m512i const data_key_hi = _mm512_srli_epi64 \(data_key, 32\);\s*$''',
+]
