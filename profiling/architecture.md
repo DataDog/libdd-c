@@ -69,6 +69,12 @@ public IDs. Packed protobuf bytes are cached only when they fit within that
 saving. Otherwise serialization encodes the compact key directly. Both paths
 produce the same wire representation.
 
+Mapping entries accumulate flags for function names, filenames and line numbers
+from successfully interned locations. These describe information present, not
+completeness across all locations. Google's local symbolizer skips mappings with
+any of these flags unless forced, preserving supplied symbols but also leaving
+missing symbols in partially symbolized mappings unresolved.
+
 Caching moves repeated encoding work into stack interning. It can help reused
 stacks while adding work for stacks that are never serialized. It is not a
 universal ingestion-speed improvement.
@@ -112,6 +118,12 @@ iteration order. Together with fixed encoding order and compression settings,
 this makes output reproducible for the same input sequence and dependency
 version. Equivalent inputs presented in different orders need not have identical
 bytes. Compression uses level 1 and a window log of 17.
+
+Google's pprof reader classifies labels by decoded values rather than tag
+presence. When needed, the serializer appends a nonzero empty-string table entry
+for empty string labels and the unit of numeric zero labels, including timestamp
+zero. This preserves those values without changing public string IDs or assigning
+a nonempty unit.
 
 ## Failure and ownership boundaries
 

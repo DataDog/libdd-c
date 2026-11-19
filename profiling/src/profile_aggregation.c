@@ -11,6 +11,11 @@
 #include "zstd.h"
 
 enum { STRING = 1, MAPPING, FUNCTION, LOCATION, STACK, LABELS };
+enum {
+  MAPPING_HAS_FUNCTIONS = 1,
+  MAPPING_HAS_FILENAMES = 2,
+  MAPPING_HAS_LINE_NUMBERS = 4
+};
 typedef struct {
   const void *data;
   size_t size;
@@ -76,7 +81,9 @@ typedef struct {
   key k;
   /* STACK keys are uint32 wire IDs, optionally followed by packed varints. */
   union {
-    uint32_t wire;
+    struct {
+      uint32_t wire, mapping_flags;
+    };
     size_t packed_stack_size;
   };
 } entry;
@@ -115,7 +122,7 @@ struct ddc_profile {
   size_t arena_used;
   string_map strings;
   arena *string_blocks, *string_cursor;
-  bool successful_output_pending;
+  bool successful_output_pending, needs_empty_label;
   demand recent[3];
   unsigned recent_slot;
   void *workspace;
@@ -394,6 +401,9 @@ static ddc_profile_status intern(
     e->packed_stack_size = packed_size;
   } else {
     e->wire = kind == STRING ? ++p->string_count : index + 1;
+    if (kind == MAPPING) {
+      e->mapping_flags = 0;
+    }
   }
   *out = make_id(p, (uint32_t)p->entry_count++);
   return DDC_PROFILE_OK;
@@ -434,7 +444,23 @@ ddc_profile_status ddc_profile_intern_location(
   if (!p || !l || !valid(p, l->mapping, MAPPING) || !valid(p, l->function, FUNCTION)) {
     return DDC_PROFILE_INVALID;
   }
-  return intern(p, LOCATION, l, sizeof(*l), out);
+  ddc_profile_location location = *l;
+  ddc_profile_status status = intern(p, LOCATION, &location, sizeof(location), out);
+  if (status == DDC_PROFILE_OK && location.mapping && location.function) {
+    entry *mapping = lookup(p, location.mapping, MAPPING);
+    const ddc_profile_function *function =
+        lookup(p, location.function, FUNCTION)->k.data;
+    if (function->name || function->system_name) {
+      mapping->mapping_flags |= MAPPING_HAS_FUNCTIONS;
+    }
+    if (function->filename) {
+      mapping->mapping_flags |= MAPPING_HAS_FILENAMES;
+    }
+    if (location.line) {
+      mapping->mapping_flags |= MAPPING_HAS_LINE_NUMBERS;
+    }
+  }
+  return status;
 }
 ddc_profile_status ddc_profile_intern_stack(
     ddc_profile *p, const ddc_profile_id *ids, size_t n, ddc_profile_id *out
@@ -461,12 +487,16 @@ ddc_profile_status ddc_profile_intern_labels(
   if (!p || !out || (!labels && n) || n > SIZE_MAX / sizeof(ddc_profile_label)) {
     return DDC_PROFILE_INVALID;
   }
+  bool needs_empty_label = false;
   for (size_t i = 0; i < n; i++) {
     const ddc_profile_label *l = &labels[i];
     if (!valid(p, l->key, STRING) || !valid(p, l->str, STRING) ||
         !valid(p, l->num_unit, STRING) || l->is_numeric > 1 ||
         (l->is_numeric ? l->str != 0 : (l->num != 0 || l->num_unit != 0))) {
       return DDC_PROFILE_INVALID;
+    }
+    if (l->is_numeric ? (!l->num && !l->num_unit) : !l->str) {
+      needs_empty_label = true;
     }
   }
   /* Do not hash caller padding. Canonical labels are arrays of five uint64s. */
@@ -486,6 +516,9 @@ ddc_profile_status ddc_profile_intern_labels(
   ddc_profile_status s = intern(p, LABELS, v, bytes, out);
   if (v != local) {
     release(p, v, bytes);
+  }
+  if (s == DDC_PROFILE_OK && needs_empty_label) {
+    p->needs_empty_label = true;
   }
   return s;
 }
@@ -562,6 +595,7 @@ ddc_profile_status ddc_profile_reset(ddc_profile *p) {
   p->arena_used = p->entry_count = p->count = p->string_count = 0;
   p->timestamp_key = 0;
   p->successful_output_pending = false;
+  p->needs_empty_label = false;
   ++p->generation;
   return DDC_PROFILE_OK;
 }
@@ -791,6 +825,9 @@ ddc_profile_status ddc_profile_record(
   o->timestamp = timestamp;
   o->has_timestamp = (uint64_t)has_timestamp;
   memcpy(o + 1, values, n * sizeof(int64_t));
+  if (has_timestamp && !timestamp) {
+    p->needs_empty_label = true;
+  }
   ++p->count;
   return DDC_PROFILE_OK;
 }
@@ -817,7 +854,10 @@ static bool emit_mapping(pb_ostream_t *s, ddc_profile *p, const void *v) {
   const ddc_profile_mapping *m = e->k.data;
   return field(s, 1, e->wire) && field(s, 2, m->memory_start) &&
          field(s, 3, m->memory_limit) && field(s, 4, m->file_offset) &&
-         field(s, 5, wire(p, m->filename)) && field(s, 6, wire(p, m->build_id));
+         field(s, 5, wire(p, m->filename)) && field(s, 6, wire(p, m->build_id)) &&
+         (!(e->mapping_flags & MAPPING_HAS_FUNCTIONS) || field(s, 7, 1)) &&
+         (!(e->mapping_flags & MAPPING_HAS_FILENAMES) || field(s, 8, 1)) &&
+         (!(e->mapping_flags & MAPPING_HAS_LINE_NUMBERS) || field(s, 9, 1));
 }
 static bool emit_function(pb_ostream_t *s, ddc_profile *p, const void *v) {
   const entry *e = v;
@@ -838,9 +878,12 @@ static bool emit_location(pb_ostream_t *s, ddc_profile *p, const void *v) {
 }
 static bool emit_label(pb_ostream_t *s, ddc_profile *p, const void *v) {
   const uint64_t *l = v;
+  /* Google's pprof reader classifies labels by values, not tag presence. */
+  uint64_t empty = (uint64_t)p->string_count + 1;
+  uint64_t unit = l[2] || l[3] ? wire(p, l[2]) : empty;
   return field(s, 1, wire(p, l[0])) &&
-         (l[4] ? (field(s, 3, l[3]) && field(s, 4, wire(p, l[2])))
-               : field(s, 2, wire(p, l[1])));
+         (l[4] ? (field(s, 3, l[3]) && field(s, 4, unit))
+               : field(s, 2, l[1] ? wire(p, l[1]) : empty));
 }
 static bool emit_stack(pb_ostream_t *s, const entry *stack) {
   const uint32_t *ids = stack->k.data;
@@ -1011,6 +1054,10 @@ ddc_profile_status ddc_profile_serialize(
       ok = pb_encode_tag(&s, PB_WT_STRING, 6) &&
            pb_encode_string(&s, e->k.data, e->k.size);
     }
+  }
+  if (p->needs_empty_label) {
+    ok = ok && pb_encode_tag(&s, PB_WT_STRING, 6) &&
+         pb_encode_string(&s, (const pb_byte_t *)"", 0);
   }
   ok = ok && field(&s, 9, (uint64_t)start) && field(&s, 10, (uint64_t)(end - start)) &&
        message(&s, 11, emit_type, p, &p->types[0]) &&

@@ -186,6 +186,58 @@ static void string_views(void) {
   ddc_profile_destroy(p);
   CHECK(a.live == 0);
 }
+static void check_mapping_flags(ddc_profile *p, unsigned expected) {
+  buffer b = {0};
+  OK(ddc_profile_serialize(p, 0, 0, sink, &b));
+  uint8_t *storage = NULL;
+  view profile = decode(&b, &storage);
+  view mapping = sub(profile, 3);
+  CHECK(number(mapping, 7) == ((expected & 1) != 0));
+  CHECK(number(mapping, 8) == ((expected & 2) != 0));
+  CHECK(number(mapping, 9) == ((expected & 4) != 0));
+  CHECK(number(mapping, 10) == 0);
+  free(storage);
+  free(b.bytes);
+}
+static void mapping_flags(void) {
+  allocation a = {0};
+  ddc_profile_allocator allocator = {&a, test_alloc, test_free};
+  ddc_profile_value_type type = {{"cpu", 3}, {"ns", 2}};
+  ddc_profile *p = NULL;
+  OK(ddc_profile_create(&type, 1, 0, &allocator, &p));
+  for (int generation = 0; generation < 2; ++generation) {
+    ddc_profile_id name = str(p, "work"), file = str(p, "work.c");
+    ddc_profile_mapping m = {0, 4096, 0, 0, 0};
+    ddc_profile_id mapping, function, location;
+    OK(ddc_profile_intern_mapping(p, &m, &mapping));
+    check_mapping_flags(p, 0);
+    ddc_profile_function f = {name, 0, file, 1};
+    OK(ddc_profile_intern_function(p, &f, &function));
+    ddc_profile_location l = {mapping, function, 1, 2};
+    CHECK(ddc_profile_intern_location(p, &l, NULL) == DDC_PROFILE_INVALID);
+    check_mapping_flags(p, 0);
+    l.function = 0;
+    OK(ddc_profile_intern_location(p, &l, &location));
+    check_mapping_flags(p, 0);
+    for (unsigned i = 0; i < 3; ++i) {
+      f = (ddc_profile_function){0, i == 0 ? name : 0, i == 1 ? file : 0, 0};
+      OK(ddc_profile_intern_function(p, &f, &function));
+      l = (ddc_profile_location){mapping, function, i + 2, i == 2 ? 3 : 0};
+      OK(ddc_profile_intern_location(p, &l, &location));
+      ddc_profile_location aliased = l;
+      OK(ddc_profile_intern_location(p, &aliased, &aliased.function));
+      CHECK(aliased.function == location);
+      check_mapping_flags(p, (1u << (i + 1)) - 1);
+      ddc_profile_id again;
+      OK(ddc_profile_intern_mapping(p, &m, &again));
+      CHECK(again == mapping);
+      check_mapping_flags(p, (1u << (i + 1)) - 1);
+    }
+    OK(ddc_profile_reset(p));
+  }
+  ddc_profile_destroy(p);
+  CHECK(a.live == 0);
+}
 static void semantics(const char *output) {
   allocation a = {0};
   ddc_profile_allocator allocator = {&a, test_alloc, test_free};
@@ -219,7 +271,7 @@ static void semantics(const char *output) {
   OK(ddc_profile_intern_stack(p, locs, 2, &stack));
   OK(ddc_profile_intern_stack(p, locs, 1, &stack2));
   CHECK(stack != stack2);
-  ddc_profile_label ls[3] = {{0}};
+  ddc_profile_label ls[6] = {{0}};
   ls[0].key = str(p, "process_id");
   ls[0].str = str(p, "123");
   ls[1].key = str(p, "thread id");
@@ -228,9 +280,15 @@ static void semantics(const char *output) {
   ls[1].num_unit = str(p, "count");
   ls[2].key = str(p, "rum.view_id");
   ls[2].str = str(p, "view-1");
-  OK(ddc_profile_intern_labels(p, ls, 3, &labels));
+  ls[3].key = str(p, "empty");
+  ls[4].key = str(p, "zero");
+  ls[4].is_numeric = 1;
+  ls[5].key = str(p, "nonzero");
+  ls[5].is_numeric = 1;
+  ls[5].num = 7;
+  OK(ddc_profile_intern_labels(p, ls, 6, &labels));
   ddc_profile_id again = 0;
-  OK(ddc_profile_intern_labels(p, ls, 3, &again));
+  OK(ddc_profile_intern_labels(p, ls, 6, &again));
   CHECK(again == labels);
   int64_t values[] = {7, 11};
   OK(ddc_profile_record(p, stack, labels, values, 2, 1, 0));
@@ -261,6 +319,14 @@ static void semantics(const char *output) {
   );
   CHECK(text(string_at(profile, number(mt, 5)), "native.dll"));
   CHECK(text(string_at(profile, number(mt, 6)), "ABCDEF01234567891"));
+  CHECK(number(mt, 7) == 1 && number(mt, 8) == 1 && number(mt, 9) == 1);
+  view mappings = profile;
+  field mapped;
+  while (next(&mappings, &mapped))
+    if (mapped.tag == 3 && number(mapped.bytes, 1) != number(mt, 1)) {
+      CHECK(number(mapped.bytes, 7) == 0);
+      CHECK(number(mapped.bytes, 8) == 0 && number(mapped.bytes, 9) == 0);
+    }
   view fn = sub(profile, 5);
   CHECK(text(string_at(profile, number(fn, 2)), "Worker"));
   CHECK(number(fn, 2) == number(fn, 3));
@@ -281,7 +347,7 @@ static void semantics(const char *output) {
       CHECK(varint(&packed) == number(lc, 1));
       CHECK(varint(&packed) == number(lc, 1) && packed.p == packed.end);
       CHECK(number(sf.bytes, 2) == (sample < 3 ? 7 : 21));
-      CHECK(fields(sf.bytes, 3) == (sample < 3 ? 4 : 3));
+      CHECK(fields(sf.bytes, 3) == (sample < 3 ? 7 : 6));
       field label;
       view sit = sf.bytes;
       size_t timestamp_count = 0;
@@ -290,7 +356,20 @@ static void semantics(const char *output) {
           view key = string_at(profile, number(label.bytes, 1));
           if (text(key, "end_timestamp_ns")) {
             CHECK(number(label.bytes, 3) == (sample == 0 ? 0 : 1234567890123456789ULL));
+            CHECK(number(label.bytes, 3) != 0 || number(label.bytes, 4) != 0);
+            CHECK(text(string_at(profile, number(label.bytes, 4)), ""));
             timestamp_count++;
+          }
+          if (text(key, "empty")) {
+            CHECK(number(label.bytes, 2) != 0);
+            CHECK(text(string_at(profile, number(label.bytes, 2)), ""));
+          }
+          if (text(key, "zero")) {
+            CHECK(number(label.bytes, 3) == 0 && number(label.bytes, 4) != 0);
+            CHECK(text(string_at(profile, number(label.bytes, 4)), ""));
+          }
+          if (text(key, "nonzero")) {
+            CHECK(number(label.bytes, 3) == 7 && number(label.bytes, 4) == 0);
           }
           if (text(key, "thread id")) {
             CHECK(fields(label.bytes, 3) == 1 && number(label.bytes, 3) == 0);
@@ -327,7 +406,22 @@ static void semantics(const char *output) {
   OK(ddc_profile_serialize(p, 0, 0, sink, &b));
   profile = decode(&b, &decoded);
   CHECK(fields(profile, 2) == 0 && fields(profile, 4) == 0);
+  CHECK(fields(profile, 6) == 5);
   free(decoded);
+  OK(ddc_profile_intern_stack(p, NULL, 0, &stack));
+  OK(ddc_profile_intern_labels(p, NULL, 0, &labels));
+  OK(ddc_profile_record(p, stack, labels, values, 2, 1, 0));
+  for (int repeat = 0; repeat < 2; ++repeat) {
+    b.n = 0;
+    OK(ddc_profile_serialize(p, 0, 0, sink, &b));
+    profile = decode(&b, &decoded);
+    view timestamp = sub(sub(profile, 2), 3);
+    CHECK(text(string_at(profile, number(timestamp, 1)), "end_timestamp_ns"));
+    CHECK(number(timestamp, 3) == 0 && number(timestamp, 4) != 0);
+    CHECK(text(string_at(profile, number(timestamp, 4)), ""));
+    free(decoded);
+    if (!repeat) str(p, "after-export");
+  }
   ddc_profile_destroy(p);
   CHECK(a.live == 0);
   free(b.bytes);
@@ -1266,6 +1360,7 @@ static void stack_depth_limit(void) {
 }
 int main(int argc, char **argv) {
   string_views();
+  mapping_flags();
   stack_depth_limit();
   shared_stack_payloads();
   stack_construction_failures();
