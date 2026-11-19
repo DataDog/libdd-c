@@ -14,7 +14,9 @@ Include `ddc/profiling.h` from C or C++. Only the public include directory and C
 feature requirement propagate. Vendor headers/definitions, test dependencies and
 compiler options do not. The static target is PIC with hidden ELF/Mach-O
 visibility and namespaced vendor symbols. No install rules are added. An SDK
-building its own shared API should keep this implementation private.
+building its own shared API should keep this implementation private. Link the
+CMake target, not the profiling archive alone: it also links the checked-in
+private dependency target from the repository's `vendor/` directory.
 
 A complete [C file-sink example](examples/profile.c) and
 [C++ owned-output example](examples/profile.cpp) can also be built independently:
@@ -29,7 +31,7 @@ cmake --build /tmp/ddc-consumer
 ## API and ownership
 
 [Public header](include/ddc/profiling.h).
-All functions return `ddc_profile_status` except destroy.
+All exported functions return `ddc_profile_status` except destroy.
 
 1. **Create** with a nonempty ordered array of `ddc_profile_value_type`, each
    containing `{ptr,len}` type/unit strings. Valid UTF-8 is required; embedded NUL
@@ -37,7 +39,8 @@ All functions return `ddc_profile_status` except destroy.
    Period is nonnegative and uses the first sample type/unit. Zero is allowed;
    there is no default period or implicit sample-type list.
 2. **Intern metadata** once, keep IDs, then record without reinterning everything.
-   Strings take explicit byte lengths and are copied, not borrowed long-term.
+   Strings use `ddc_profile_string_view` (`{ptr, len}`) and are copied, not borrowed
+   long-term.
    Metadata strings are byte-preserving; callers are responsible for their UTF-8
    validity. A mapping contains memory bounds, offset, filename and build ID;
    limit must be at least start. A function contains name/system name/filename
@@ -81,6 +84,26 @@ All functions return `ddc_profile_status` except destroy.
    returns INVALID without changes. Repeated clearing of an empty instance is OK.
    Subsequent interning creates fresh string storage with the instance's allocator.
 7. **Destroy** releases all owned storage. NULL is allowed.
+
+### C-string convenience
+
+The optional `ddc/profiling_helpers.h` header provides
+`ddc_profile_string_view_from_cstr` for non-NULL, NUL-terminated strings. It calls
+`strlen` and returns a borrowed view without allocating or copying. Use that view
+for either constructor type/unit fields or `ddc_profile_intern_string`:
+
+```c
+#include "ddc/profiling_helpers.h"
+
+status = ddc_profile_intern_string(
+    profile, ddc_profile_string_view_from_cstr("worker"), &name);
+```
+
+The helper stops at the first NUL. Use an explicit `{ptr, len}` view for embedded
+NUL bytes or input that is not NUL-terminated, and `{NULL, 0}` for empty/absent
+input. The helper is `static inline` and adds no exported library symbol.
+
+### Retained strings
 
 For example, an SDK can choose to clear retained strings every N profiles:
 
@@ -131,8 +154,10 @@ retained capacity and process RSS are separate costs.
 
 ## Validation
 
-Production options default OFF. Tests alone may fetch the pinned independent
-Zstd decoder when system libzstd >= 1.5.5 is unavailable.
+Profiling options default OFF. Configure, build and tests do not download
+dependencies. Tests require independent system libzstd >= 1.5.5 via pkg-config,
+or local upstream Zstd sources supplied through
+`-DDDC_PROFILING_TEST_ZSTD_SOURCE_DIR=/path/to/zstd-1.5.7`.
 
 ```sh
 cmake -S . -B /tmp/ddc-test -DCMAKE_BUILD_TYPE=Release \
@@ -149,9 +174,9 @@ C and C++ examples check source-consumer compatibility. Python 3 enables symbol
 parser tests and the production archive audit (`nm` or MSVC `dumpbin`); it is not
 a production dependency.
 
-For sanitizers, use a separate Debug build with matching C/CXX flags
-`-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all`,
-`ASAN_OPTIONS=detect_leaks=1:halt_on_error=1` and
-`UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1`. Symbol inventory is skipped for
-instrumented archives. See [provenance/licenses](docs/provenance.md) for source
-pins and third-party notices.
+For sanitizers, use the repository's `DDC_SANITIZERS` option in a fresh build
+directory, following [the platform guidance](../tests/sanitizers/README.md).
+On macOS use `-DDDC_SANITIZERS=undefined`. The core, private dependencies and
+consumer/test executables are instrumented; instrumentation remains private to
+those targets. Symbol inventory is skipped for instrumented archives. See
+[provenance/licenses](docs/provenance.md) for source pins and third-party notices.

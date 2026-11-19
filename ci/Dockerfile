@@ -10,8 +10,7 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        build-essential ca-certificates cmake curl git gnupg libzstd-dev \
-        ninja-build pkg-config python3 \
+        build-essential ca-certificates cmake curl git gnupg ninja-build \
     && curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key \
         | gpg --dearmor -o /usr/share/keyrings/llvm.gpg \
     && llvm_major="${LLVM_VERSION%%.*}" \
@@ -30,7 +29,15 @@ RUN apt-get update \
     && /opt/llvm/bin/clang-tidy --version | grep -F "LLVM version ${LLVM_VERSION}" \
     && rm -rf /var/lib/apt/lists/*
 
-ENV PATH="/opt/llvm/bin:${PATH}"
+ARG RUFF_VERSION=0.17.5
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends python3-venv \
+    && python3 -m venv /opt/python-tools \
+    && /opt/python-tools/bin/pip install --disable-pip-version-check --no-cache-dir --no-deps "ruff==${RUFF_VERSION}" \
+    && /opt/python-tools/bin/ruff --version | grep -Fx "ruff ${RUFF_VERSION}" \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV PATH="/opt/llvm/bin:/opt/python-tools/bin:${PATH}"
 ENV CC=clang CXX=clang++
 
 USER dog

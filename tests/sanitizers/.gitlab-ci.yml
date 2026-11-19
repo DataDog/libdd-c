@@ -1,0 +1,86 @@
+# Unless explicitly stated otherwise all files in this repository are licensed under the Apache License, Version 2.0.
+# This product includes software developed at Datadog (https://www.datadoghq.com/). Copyright 2026-Present Datadog, Inc.
+
+sanitizer-runtime-linux:
+  image: ${CI_IMAGE}
+  tags: ["arch:amd64"]
+  timeout: 15m
+  script:
+    - /opt/llvm/bin/clang --version | grep -F "clang version ${LLVM_VERSION}"
+    - >-
+      cmake -S tests/sanitizers -B .sanitizers/linux
+      -DCMAKE_C_COMPILER=/opt/llvm/bin/clang -DCMAKE_CXX_COMPILER=/opt/llvm/bin/clang++
+      -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+      -DDDC_SANITIZERS=address,undefined
+    - cmake --build .sanitizers/linux --verbose
+    - ctest --test-dir .sanitizers/linux --output-on-failure --no-tests=error
+  artifacts:
+    when: always
+    paths:
+      - .sanitizers/linux/results.json
+      - .sanitizers/linux/identity.txt
+      - .sanitizers/linux/CMakeCache.txt
+      - .sanitizers/linux/compile_commands.json
+      - .sanitizers/linux/CMakeFiles/CMakeConfigureLog.yaml
+      - .sanitizers/linux/Testing/Temporary/
+      - .sanitizers/linux/*.sample.txt
+    expire_in: 1 week
+
+sanitizer-runtime-macos:
+  image: "486234852809.dkr.ecr.us-east-1.amazonaws.com/ci/ci-platform-machine-images/tart-vm@sha256:41aef3b38cfea89eacb9ee8d9be97014cc670e943417206c575fc7d27a7a742b"
+  tags: ["macos:tart"]
+  timeout: 15m
+  variables:
+    TART_EXECUTOR_SHELL: "/bin/bash -l"
+  parallel:
+    matrix:
+      - DDC_SANITIZERS: ["address", "undefined", "address,undefined"]
+  script:
+    - sw_vers
+    - uname -m
+    - cmake --version
+    - clang --version
+    - python3 --version
+    - >-
+      cmake -S tests/sanitizers -B .sanitizers/macos
+      -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+      -DDDC_SANITIZERS="${DDC_SANITIZERS}"
+    - cmake --build .sanitizers/macos --verbose
+    - ctest --test-dir .sanitizers/macos --output-on-failure --no-tests=error
+  artifacts:
+    when: always
+    paths:
+      - .sanitizers/macos/results.json
+      - .sanitizers/macos/identity.txt
+      - .sanitizers/macos/CMakeCache.txt
+      - .sanitizers/macos/compile_commands.json
+      - .sanitizers/macos/CMakeFiles/CMakeConfigureLog.yaml
+      - .sanitizers/macos/Testing/Temporary/
+      - .sanitizers/macos/*.sample.txt
+    expire_in: 1 week
+
+sanitizer-runtime-windows:
+  tags: ["windows-v2:2022"]
+  timeout: 15m
+  variables:
+    WINDOWS_BUILD_IMAGE: "registry.ddbuild.io/images/mirror/dd-trace-py/windows-build@sha256:58c3e28646ddf8a1021a079a380c8840e51f0b88c1489a522beee6ec99413019"
+  script:
+    - docker pull "$env:WINDOWS_BUILD_IMAGE"
+    - if ($LASTEXITCODE -ne 0) { throw "Windows build image pull failed." }
+    - >-
+      docker run --rm
+      --mount "type=bind,source=$env:CI_PROJECT_DIR,target=C:\workspace"
+      --workdir C:\workspace "$env:WINDOWS_BUILD_IMAGE"
+      powershell -NoProfile -NonInteractive -Command
+      '$python = uv python find --offline cpython-3.12-windows-x86_64;
+      if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE };
+      & C:\workspace\tests\sanitizers\windows.ps1 -PythonExecutable $python'
+    - if ($LASTEXITCODE -ne 0) { throw "Windows ASan validation failed." }
+  artifacts:
+    when: always
+    paths:
+      - .sanitizers/windows/results.json
+      - .sanitizers/windows/identity.txt
+      - .sanitizers/windows/CMakeCache.txt
+      - .sanitizers/windows/Testing/Temporary/
+    expire_in: 1 week

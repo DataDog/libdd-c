@@ -399,16 +399,16 @@ static ddc_profile_status intern(
   return DDC_PROFILE_OK;
 }
 ddc_profile_status ddc_profile_intern_string(
-    ddc_profile *p, const char *s, size_t n, ddc_profile_id *out
+    ddc_profile *p, ddc_profile_string_view s, ddc_profile_id *out
 ) {
-  if (!p || !out || (!s && n)) {
+  if (!p || !out || (!s.ptr && s.len)) {
     return DDC_PROFILE_INVALID;
   }
-  if (!n) {
+  if (!s.len) {
     *out = 0;
     return DDC_PROFILE_OK;
   }
-  return intern(p, STRING, s, n, out);
+  return intern(p, STRING, s.ptr, s.len, out);
 }
 ddc_profile_status ddc_profile_intern_mapping(
     ddc_profile *p, const ddc_profile_mapping *m, ddc_profile_id *out
@@ -947,20 +947,24 @@ ddc_profile_status ddc_profile_serialize(
   }
   const char *config = p->config;
   for (size_t i = 0; i < p->type_count; i++) {
-    ddc_profile_status st =
-        ddc_profile_intern_string(p, config, p->types[i].type_len, &p->types[i].type);
+    ddc_profile_status st = ddc_profile_intern_string(
+        p, (ddc_profile_string_view){config, p->types[i].type_len}, &p->types[i].type
+    );
     if (st != DDC_PROFILE_OK) {
       return st;
     }
     config += p->types[i].type_len + 1;
-    st = ddc_profile_intern_string(p, config, p->types[i].unit_len, &p->types[i].unit);
+    st = ddc_profile_intern_string(
+        p, (ddc_profile_string_view){config, p->types[i].unit_len}, &p->types[i].unit
+    );
     if (st != DDC_PROFILE_OK) {
       return st;
     }
     config += p->types[i].unit_len + 1;
   }
-  ddc_profile_status st =
-      ddc_profile_intern_string(p, "end_timestamp_ns", 16, &p->timestamp_key);
+  ddc_profile_status st = ddc_profile_intern_string(
+      p, (ddc_profile_string_view){"end_timestamp_ns", 16}, &p->timestamp_key
+  );
   if (st != DDC_PROFILE_OK) {
     return st;
   }

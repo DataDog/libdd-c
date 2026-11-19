@@ -1,3 +1,0 @@
-# Preserve pinned third-party source and notice whitespace.
-vendor/** whitespace=-blank-at-eol,-blank-at-eof
-licenses/** whitespace=-blank-at-eol,-blank-at-eof

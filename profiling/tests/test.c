@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "ddc/profiling.h"
+#include "ddc/profiling_helpers.h"
 #define ZSTD_STATIC_LINKING_ONLY
 #include "zstd.h"
 #define CHECK(x)                                              \
@@ -145,8 +145,46 @@ static view decode(buffer *b, uint8_t **storage) {
 }
 static ddc_profile_id str(ddc_profile *p, const char *s) {
   ddc_profile_id id = 0;
-  OK(ddc_profile_intern_string(p, s, strlen(s), &id));
+  OK(ddc_profile_intern_string(p, ddc_profile_string_view_from_cstr(s), &id));
   return id;
+}
+static void string_views(void) {
+  allocation a = {0};
+  ddc_profile_allocator allocator = {&a, test_alloc, test_free};
+  ddc_profile_value_type type = {
+      ddc_profile_string_view_from_cstr("cpu"), ddc_profile_string_view_from_cstr("ns")
+  };
+  ddc_profile *p = NULL;
+  OK(ddc_profile_create(&type, 1, 1, &allocator, &p));
+  char bytes[] = {'a', '\0', 'b'};
+  ddc_profile_string_view prefix = ddc_profile_string_view_from_cstr(bytes);
+  CHECK(prefix.ptr == bytes && prefix.len == 1);
+  ddc_profile_id short_id, full_id, again;
+  OK(ddc_profile_intern_string(p, prefix, &short_id));
+  OK(ddc_profile_intern_string(
+      p, (ddc_profile_string_view){bytes, sizeof(bytes)}, &full_id
+  ));
+  CHECK(short_id != full_id);
+  bytes[2] = 'c';
+  OK(ddc_profile_intern_string(p, (ddc_profile_string_view){"a\0b", 3}, &again));
+  CHECK(again == full_id);
+  OK(ddc_profile_intern_string(p, (ddc_profile_string_view){"a", 1}, &again));
+  CHECK(again == short_id);
+  size_t calls = a.calls;
+  again = UINT64_MAX;
+  CHECK(
+      ddc_profile_intern_string(p, (ddc_profile_string_view){NULL, 1}, &again) ==
+      DDC_PROFILE_INVALID
+  );
+  CHECK(again == UINT64_MAX && a.calls == calls);
+  OK(ddc_profile_intern_string(p, (ddc_profile_string_view){NULL, 0}, &again));
+  CHECK(again == 0);
+  ddc_profile_string_view empty = ddc_profile_string_view_from_cstr("");
+  CHECK(empty.ptr && empty.len == 0);
+  OK(ddc_profile_intern_string(p, empty, &again));
+  CHECK(again == 0 && a.calls == calls);
+  ddc_profile_destroy(p);
+  CHECK(a.live == 0);
 }
 static void semantics(const char *output) {
   allocation a = {0};
@@ -319,7 +357,7 @@ static void boundaries(void) {
   CHECK(long_string);
   for (size_t i = 0; i < 100000; i++) long_string[i] = (char)('a' + i % 26);
   ddc_profile_id id = 0;
-  OK(ddc_profile_intern_string(p, long_string, 100000, &id));
+  OK(ddc_profile_intern_string(p, (ddc_profile_string_view){long_string, 100000}, &id));
   free(long_string);
   b = (buffer){0};
   OK(ddc_profile_serialize(p, 0, 10000, sink, &b));
@@ -374,7 +412,9 @@ static void failed_insert_retries(void) {
   ddc_profile_id id, again;
   for (int i = 0; i < 2; i++) {
     memset(large, 'a' + i, sizeof(large));
-    OK(ddc_profile_intern_string(p, large, sizeof(large), &id));
+    OK(ddc_profile_intern_string(
+        p, (ddc_profile_string_view){large, sizeof(large)}, &id
+    ));
   }
   memset(large, 'x', sizeof(large));
   size_t live = a.live;
@@ -382,12 +422,16 @@ static void failed_insert_retries(void) {
   for (int i = 0; i < 100; i++) {
     a.fail = a.calls + 1;
     CHECK(
-        ddc_profile_intern_string(p, large, sizeof(large), &again) == DDC_PROFILE_NOMEM
+        ddc_profile_intern_string(
+            p, (ddc_profile_string_view){large, sizeof(large)}, &again
+        ) == DDC_PROFILE_NOMEM
     );
     CHECK(a.live == live);
   }
   a.fail = 0;
-  OK(ddc_profile_intern_string(p, large, sizeof(large), &again));
+  OK(ddc_profile_intern_string(
+      p, (ddc_profile_string_view){large, sizeof(large)}, &again
+  ));
   ddc_profile_function f = {id, id, again, 0};
   ddc_profile_id function;
   OK(ddc_profile_intern_function(p, &f, &function));
@@ -407,7 +451,8 @@ static void rejected_table_growth(void) {
   for (int i = 0;; i++) {
     char value[32];
     snprintf(value, sizeof(value), "value-%d", i);
-    ddc_profile_status status = ddc_profile_intern_string(p, value, strlen(value), &id);
+    ddc_profile_status status =
+        ddc_profile_intern_string(p, ddc_profile_string_view_from_cstr(value), &id);
     if (status == DDC_PROFILE_NOMEM) break;
     CHECK(status == DDC_PROFILE_OK && i < 1024);
   }
@@ -417,11 +462,14 @@ static void rejected_table_growth(void) {
   memset(large, 'x', 2 * 1024 * 1024);
   for (size_t i = 0; i < 64; i++) {
     size_t n = 512 * 1024 + i * 16384;
-    CHECK(ddc_profile_intern_string(p, large, n, &id) == DDC_PROFILE_NOMEM);
+    CHECK(
+        ddc_profile_intern_string(p, (ddc_profile_string_view){large, n}, &id) ==
+        DDC_PROFILE_NOMEM
+    );
     CHECK(a.live == live); /* every failed fitted block must be released */
   }
   a.reject_below = 0;
-  OK(ddc_profile_intern_string(p, large, 512 * 1024, &id));
+  OK(ddc_profile_intern_string(p, (ddc_profile_string_view){large, 512 * 1024}, &id));
   ddc_profile_function f = {stable, id, 0, 0};
   ddc_profile_id function;
   OK(ddc_profile_intern_function(p, &f, &function));
@@ -446,7 +494,8 @@ static void failures(void) {
       for (int i = 0; i < 100; i++) {
         char text[32];
         snprintf(text, sizeof(text), "string-%d", i);
-        ddc_profile_status st = ddc_profile_intern_string(p, text, strlen(text), &id);
+        ddc_profile_status st =
+            ddc_profile_intern_string(p, ddc_profile_string_view_from_cstr(text), &id);
         CHECK(st == DDC_PROFILE_OK || st == DDC_PROFILE_NOMEM);
       }
       status = ddc_profile_intern_stack(p, NULL, 0, &stack);
@@ -626,7 +675,9 @@ static void string_cycles(void) {
   char payload[70000];
   memset(payload, 'x', sizeof(payload));
   ddc_profile_id old, id;
-  OK(ddc_profile_intern_string(p, payload, sizeof(payload), &old));
+  OK(ddc_profile_intern_string(
+      p, (ddc_profile_string_view){payload, sizeof(payload)}, &old
+  ));
   buffer b = {0};
   export_reset(p, &b);
   size_t retained = a.live;
@@ -658,7 +709,9 @@ static void string_cycles(void) {
   OK(ddc_profile_reset(p));
   size_t calls = a.calls;
   a.fail = calls + 1;
-  OK(ddc_profile_intern_string(p, payload, sizeof(payload), &id));
+  OK(ddc_profile_intern_string(
+      p, (ddc_profile_string_view){payload, sizeof(payload)}, &id
+  ));
   CHECK(a.calls == calls && id != old);
   a.fail = 0;
   ddc_profile_function stale = {old, 0, 0, 0};
@@ -684,7 +737,9 @@ static void clear_strings(void) {
   char payload[70000];
   memset(payload, 'x', sizeof(payload));
   ddc_profile_id id;
-  OK(ddc_profile_intern_string(p, payload, sizeof(payload), &id));
+  OK(ddc_profile_intern_string(
+      p, (ddc_profile_string_view){payload, sizeof(payload)}, &id
+  ));
   calls = a.calls;
   frees = a.frees;
   live = a.live;
@@ -719,7 +774,8 @@ static void clear_strings(void) {
     size_t start = a.calls;
     a.fail = failure ? start + failure : 0;
     id = UINT64_MAX;
-    ddc_profile_status status = ddc_profile_intern_string(p, "retry", 5, &id);
+    ddc_profile_status status =
+        ddc_profile_intern_string(p, (ddc_profile_string_view){"retry", 5}, &id);
     if (!failure) {
       CHECK(status == DDC_PROFILE_OK);
       sites = a.calls - start;
@@ -727,7 +783,7 @@ static void clear_strings(void) {
     } else {
       CHECK(status == DDC_PROFILE_NOMEM && id == UINT64_MAX);
       a.fail = 0;
-      OK(ddc_profile_intern_string(p, "retry", 5, &id));
+      OK(ddc_profile_intern_string(p, (ddc_profile_string_view){"retry", 5}, &id));
     }
     OK(ddc_profile_reset(p));
     calls = a.calls;
@@ -894,11 +950,14 @@ static void growth_failures(void) {
       memset(payload, 'x', sizeof(payload));
       memcpy(payload, &i, sizeof(i));
       ddc_profile_id id;
-      ddc_profile_status status =
-          ddc_profile_intern_string(p, payload, sizeof(payload), &id);
+      ddc_profile_status status = ddc_profile_intern_string(
+          p, (ddc_profile_string_view){payload, sizeof(payload)}, &id
+      );
       CHECK(status == DDC_PROFILE_OK || status == DDC_PROFILE_NOMEM);
       if (status != DDC_PROFILE_OK) {
-        OK(ddc_profile_intern_string(p, payload, sizeof(payload), &id));
+        OK(ddc_profile_intern_string(
+            p, (ddc_profile_string_view){payload, sizeof(payload)}, &id
+        ));
       }
       ddc_profile_location l = {0};
       l.address = (uint64_t)i;
@@ -1000,7 +1059,9 @@ static void ordered_columns_and_partial_retry(void) {
       state ^= state << 5;
       noise[i] = (char)(32 + state % 95);
     }
-    OK(ddc_profile_intern_string(p, noise, sizeof(noise), &id));
+    OK(ddc_profile_intern_string(
+        p, (ddc_profile_string_view){noise, sizeof(noise)}, &id
+    ));
     int64_t values[] = {1, -2, 3, -4, 5, -6, 7};
     OK(ddc_profile_record(p, stack, labels, values, 7, 0, 0));
     buffer complete = {0}, partial = {0}, retry = {0};
@@ -1078,7 +1139,9 @@ static void shared_stack_payloads(void) {
       random ^= random << 5;
       noise[i] = (char)(32 + random % 95);
     }
-    OK(ddc_profile_intern_string(p, noise, sizeof(noise), &again));
+    OK(ddc_profile_intern_string(
+        p, (ddc_profile_string_view){noise, sizeof(noise)}, &again
+    ));
     for (size_t i = 0; i < 600; i++) {
       int64_t value = (int64_t)i;
       OK(ddc_profile_record(p, stacks[i % 4], labels, &value, 1, 1, (int64_t)i));
@@ -1202,6 +1265,7 @@ static void stack_depth_limit(void) {
   CHECK(a.live == 0);
 }
 int main(int argc, char **argv) {
+  string_views();
   stack_depth_limit();
   shared_stack_payloads();
   stack_construction_failures();

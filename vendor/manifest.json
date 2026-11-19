@@ -1,0 +1,188 @@
+{
+  "reference": {
+    "repository": "https://github.com/DataDog/libdd-c",
+    "commit": "1efe5ea5be96c36bf90906a1d2efcb20e1742261",
+    "pull_request": 7
+  },
+  "provenance_chain": [
+    {
+      "repository": "https://github.com/DataDog/dd-win-prof",
+      "commit": "86dd462ebad979855ac7119017a813fe9748f9ad",
+      "path": "packages/profile-aggregation/vendor"
+    },
+    {
+      "repository": "https://github.com/DataDog/dd-trace-rb",
+      "commit": "a86f6905b5b420177228cd7f7852636c22e0e6cd",
+      "path": "ext/datadog_profiling_native_extension/miteruby"
+    }
+  ],
+  "components": [
+    {
+      "name": "verstable",
+      "repository": "https://github.com/JacksonAllan/Verstable",
+      "pin": "dd83033fb72736a1d2332e43b84b7794b5d19635",
+      "version": "v2.2.1",
+      "license_file": "vendor/licenses/verstable.txt",
+      "inventory": {
+        "Component": "Verstable 2.2.1",
+        "Origin": "https://github.com/JacksonAllan/Verstable/tree/dd83033fb72736a1d2332e43b84b7794b5d19635",
+        "License": "MIT",
+        "Copyright": "Copyright (c) 2023-2025 Jackson L. Allan"
+      }
+    },
+    {
+      "name": "rapidhash",
+      "repository": "https://github.com/Nicoshev/rapidhash",
+      "pin": "bc4b4baa48a15ff52ff4725e1ccdcda62815221c",
+      "version": "V3",
+      "license_file": "vendor/licenses/rapidhash.txt",
+      "inventory": {
+        "Component": "rapidhash V3",
+        "Origin": "https://github.com/Nicoshev/rapidhash/tree/bc4b4baa48a15ff52ff4725e1ccdcda62815221c",
+        "License": "MIT",
+        "Copyright": "Copyright (C) 2025 Nicolas De Carli"
+      }
+    },
+    {
+      "name": "nanopb",
+      "repository": "https://github.com/nanopb/nanopb",
+      "pin": "93550bb52a6216a7396d0a168a42b3a88223d811",
+      "version": "0.4.9.3",
+      "license_file": "vendor/licenses/nanopb.txt",
+      "inventory": {
+        "Component": "nanopb 0.4.9.3",
+        "Origin": "https://github.com/nanopb/nanopb/tree/93550bb52a6216a7396d0a168a42b3a88223d811",
+        "License": "Zlib",
+        "Copyright": "Copyright (c) 2011 Petteri Aimonen"
+      },
+      "provenance": {
+        "release_tag": "nanopb-0.4.9.3",
+        "release_tag_object": "bd0de7eeb45290fa522bf18e61fc4b2ae72757fc",
+        "release_archive": "https://jpa.kapsi.fi/nanopb/download/nanopb-0.4.9.3.tar.gz",
+        "release_archive_sha256": "3dcfe9e47b7ae5f5e567ca8df7a5d1c8e43996898ad20c7ef9f61c4054b2d250"
+      }
+    },
+    {
+      "name": "zstd",
+      "repository": "https://github.com/facebook/zstd",
+      "pin": "v1.5.7",
+      "version": "v1.5.7",
+      "license_file": "vendor/licenses/zstd.txt",
+      "inventory": {
+        "Component": "Zstandard 1.5.7",
+        "Origin": "https://github.com/facebook/zstd/tree/v1.5.7",
+        "License": "BSD-3-Clause",
+        "Copyright": "Copyright (c) Meta Platforms Inc. and affiliates; embedded component notices retained"
+      }
+    }
+  ],
+  "inputs": {
+    "verstable.h": {
+      "url": "https://raw.githubusercontent.com/JacksonAllan/Verstable/dd83033fb72736a1d2332e43b84b7794b5d19635/verstable.h",
+      "sha256": "f1db172f4755365af79b1f7ad261669846a8331d273619e39ae4eff50e53d762"
+    },
+    "rapidhash.h": {
+      "url": "https://raw.githubusercontent.com/Nicoshev/rapidhash/bc4b4baa48a15ff52ff4725e1ccdcda62815221c/rapidhash.h",
+      "sha256": "807874eeb23339eaa4b435fbadd33d46718c88e32f3eb67bab3eb965eecc626e"
+    },
+    "pb.h": {
+      "url": "https://raw.githubusercontent.com/nanopb/nanopb/93550bb52a6216a7396d0a168a42b3a88223d811/pb.h",
+      "sha256": "2ad8e2f29a6a81af74a583b7fc073085cda6804c90eb17c7623aa283b52a7c65"
+    },
+    "pb_common.h": {
+      "url": "https://raw.githubusercontent.com/nanopb/nanopb/93550bb52a6216a7396d0a168a42b3a88223d811/pb_common.h",
+      "sha256": "6495a691aca68d6973f2274b5dd54b74fbb57f6b019c45fff255a857fe1abcfd"
+    },
+    "pb_common.c": {
+      "url": "https://raw.githubusercontent.com/nanopb/nanopb/93550bb52a6216a7396d0a168a42b3a88223d811/pb_common.c",
+      "sha256": "8d2ec28baaaf2b7a5e90e4cb2fa9700d21cef7f826f051a637c30b7a1e6a0516"
+    },
+    "pb_encode.h": {
+      "url": "https://raw.githubusercontent.com/nanopb/nanopb/93550bb52a6216a7396d0a168a42b3a88223d811/pb_encode.h",
+      "sha256": "9aa00fee4ff08adf0da16e33a55be08810ea657800a648dc78f82e89c60c10cf"
+    },
+    "pb_encode.c": {
+      "url": "https://raw.githubusercontent.com/nanopb/nanopb/93550bb52a6216a7396d0a168a42b3a88223d811/pb_encode.c",
+      "sha256": "debb0714dff8d1515b9724eae45531cad912f12028a0311fc3e2c694689e1fed"
+    },
+    "nanopb-LICENSE.txt": {
+      "url": "https://raw.githubusercontent.com/nanopb/nanopb/93550bb52a6216a7396d0a168a42b3a88223d811/LICENSE.txt",
+      "sha256": "e2f2fc8fe3faa7dcb09dbe995db48c6ec5c1f72705db915101e4a83fed44f66d"
+    },
+    "zstd.tar.gz": {
+      "url": "https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz",
+      "sha256": "eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3"
+    },
+    "zstd-in.c": {
+      "url": "https://raw.githubusercontent.com/DataDog/dd-trace-rb/a86f6905b5b420177228cd7f7852636c22e0e6cd/tools/zstd-update/zstd-in.c",
+      "sha256": "c88054d6068c82eac95d4d7e4614ab179e7904df6cd30abe514648d60f3303c6"
+    }
+  },
+  "zstd_upstream_template_sha256": "238606d9ad2cb4f40063a7def25395f31302da31c0e09727e20af0d204f87721",
+  "files": {
+    "vendor/.clang-format": {
+      "sha256": "76f505b3df168e5487441a7fe79a08af1187f1ff611988ea706fc8b9f55cfec6",
+      "source": "https://github.com/DataDog/libdd-c/blob/1efe5ea5be96c36bf90906a1d2efcb20e1742261/profiling/vendor/.clang-format"
+    },
+    "vendor/licenses/nanopb.txt": {
+      "sha256": "e2f2fc8fe3faa7dcb09dbe995db48c6ec5c1f72705db915101e4a83fed44f66d",
+      "source": "https://github.com/nanopb/nanopb/blob/93550bb52a6216a7396d0a168a42b3a88223d811/LICENSE.txt"
+    },
+    "vendor/licenses/rapidhash.txt": {
+      "sha256": "93a478eae07be316af2a932d12697447a46bcf5a3423a5982ffff9d2e795ff56",
+      "source": "https://github.com/DataDog/libdd-c/blob/1efe5ea5be96c36bf90906a1d2efcb20e1742261/profiling/licenses/rapidhash.txt"
+    },
+    "vendor/licenses/verstable.txt": {
+      "sha256": "ea596eef3d06a3537b1ed2b723fd43e0c795f7053f6192ec1a63471b239a2454",
+      "source": "https://github.com/DataDog/libdd-c/blob/1efe5ea5be96c36bf90906a1d2efcb20e1742261/profiling/licenses/verstable.txt"
+    },
+    "vendor/licenses/zstd.txt": {
+      "sha256": "7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8",
+      "source": "https://github.com/DataDog/libdd-c/blob/1efe5ea5be96c36bf90906a1d2efcb20e1742261/profiling/licenses/zstd.txt"
+    },
+    "vendor/maintenance/zstd-in.c": {
+      "sha256": "c88054d6068c82eac95d4d7e4614ab179e7904df6cd30abe514648d60f3303c6",
+      "source": "https://github.com/DataDog/dd-trace-rb/blob/a86f6905b5b420177228cd7f7852636c22e0e6cd/tools/zstd-update/zstd-in.c"
+    },
+    "vendor/pb.h": {
+      "sha256": "3309b848de7e46a5c3309d91026eac95ead736a90baa37616c0208db7ae9c7b2",
+      "source": "https://github.com/nanopb/nanopb/blob/93550bb52a6216a7396d0a168a42b3a88223d811/pb.h"
+    },
+    "vendor/pb_common.c": {
+      "sha256": "69c7cf5941071b38ab876550802d1b40c7684322cd9b78ce9c3bdfaefc35a847",
+      "source": "https://github.com/nanopb/nanopb/blob/93550bb52a6216a7396d0a168a42b3a88223d811/pb_common.c"
+    },
+    "vendor/pb_common.h": {
+      "sha256": "6730efa2fb60aec82c19f09cd8610fc756fe900455b86253e91a37e43e9fe68c",
+      "source": "https://github.com/nanopb/nanopb/blob/93550bb52a6216a7396d0a168a42b3a88223d811/pb_common.h"
+    },
+    "vendor/pb_encode.c": {
+      "sha256": "eec3615e74e661599977672dc85ece6d60e1447212f17c93c4e0273716465094",
+      "source": "https://github.com/nanopb/nanopb/blob/93550bb52a6216a7396d0a168a42b3a88223d811/pb_encode.c"
+    },
+    "vendor/pb_encode.h": {
+      "sha256": "767a44bbdeb5f277ddffa67c63c16362cf84e1cf8c90e6b9f136a34b16eb05a8",
+      "source": "https://github.com/nanopb/nanopb/blob/93550bb52a6216a7396d0a168a42b3a88223d811/pb_encode.h"
+    },
+    "vendor/rapidhash.h": {
+      "sha256": "ff9abfe295f1b565e8b3e6607b8690e068120f753a6ead95abb0777f544ae8ae",
+      "source": "https://github.com/DataDog/libdd-c/blob/1efe5ea5be96c36bf90906a1d2efcb20e1742261/profiling/vendor/rapidhash.h"
+    },
+    "vendor/symbols.cmake": {
+      "sha256": "f11c6620c72ad7dd1ddefe14b882aa2f358a55c96a8f0795a2dfdeade728ec2a",
+      "source": "https://github.com/DataDog/libdd-c/blob/1efe5ea5be96c36bf90906a1d2efcb20e1742261/profiling/vendor/symbols.cmake"
+    },
+    "vendor/verstable.h": {
+      "sha256": "f1db172f4755365af79b1f7ad261669846a8331d273619e39ae4eff50e53d762",
+      "source": "https://github.com/DataDog/libdd-c/blob/1efe5ea5be96c36bf90906a1d2efcb20e1742261/profiling/vendor/verstable.h"
+    },
+    "vendor/zstd.c": {
+      "sha256": "6414c34f1a1f59154aa6e8017ae0646932659047cf991c8e189bc2e154914c2c",
+      "source": "https://github.com/DataDog/libdd-c/blob/1efe5ea5be96c36bf90906a1d2efcb20e1742261/profiling/vendor/zstd.c"
+    },
+    "vendor/zstd.h": {
+      "sha256": "7a0131afe891650fe715b03e7bb10e85546c4586ed2c672fdc7d5719e5fba17b",
+      "source": "https://github.com/DataDog/libdd-c/blob/1efe5ea5be96c36bf90906a1d2efcb20e1742261/profiling/vendor/zstd.h"
+    }
+  }
+}

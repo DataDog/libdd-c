@@ -1,7 +1,7 @@
 /* Copyright 2026 Datadog, Inc. SPDX-License-Identifier: Apache-2.0 */
 #include <stdio.h>
 
-#include "ddc/profiling.h"
+#include "ddc/profiling_helpers.h"
 
 static ddc_profile_status write_bytes(
     void *context, const uint8_t *bytes, size_t size
@@ -15,12 +15,17 @@ int main(int argc, char **argv) {
     fprintf(stderr, "usage: %s output.pprof.zst\n", argv[0]);
     return 1;
   }
-  const ddc_profile_value_type types[] = {{{"cpu", 3}, {"nanoseconds", 11}}};
+  const ddc_profile_value_type types[] = {
+      {ddc_profile_string_view_from_cstr("cpu"),
+       ddc_profile_string_view_from_cstr("nanoseconds")}
+  };
   ddc_profile *profile = NULL;
   ddc_profile_status status = ddc_profile_create(types, 1, 1000000, NULL, &profile);
   ddc_profile_id name = 0, function = 0, location = 0, stack = 0, labels = 0;
   if (status == DDC_PROFILE_OK)
-    status = ddc_profile_intern_string(profile, "work", 4, &name);
+    status = ddc_profile_intern_string(
+        profile, ddc_profile_string_view_from_cstr("work"), &name
+    );
   ddc_profile_function fn = {name, 0, 0, 0};
   if (status == DDC_PROFILE_OK)
     status = ddc_profile_intern_function(profile, &fn, &function);

@@ -10,7 +10,9 @@ Copyright 2026 Datadog, Inc. No code was taken from dd-win-prof main.
 - Public header `ddc/profiling.h`, opaque `ddc_profile` and `ddc_profile_*`
   symbols replace `profile_aggregation.h`, `pa_profile` and `pa_*`.
 - One length-aware constructor replaces the legacy and sized constructors.
-  The legacy `strlen` conversion is removed, not exposed as compatibility API.
+  String interning and type/unit definitions take `ddc_profile_string_view`.
+  Optional header-only `ddc_profile_string_view_from_cstr` provides explicit
+  `strlen` conversion without adding an exported operation.
 - Source-consumer CMake target with optional regression tests and examples.
   No root install rules or unrelated Windows targets. Component include paths
   precede inherited parent paths so private headers cannot silently resolve to a
@@ -38,40 +40,31 @@ compression settings, streaming buffers and protobuf wire-field order are unchan
 
 ## Private third-party code
 
-All production vendor files were copied from that dd-win-prof commit. Its upstream
-pin is DataDog/dd-trace-rb `a86f6905b5b420177228cd7f7852636c22e0e6cd`,
-`ext/datadog_profiling_native_extension/miteruby/`:
+The engine links the repository's `ddc_private_dependencies` target, introduced
+by [PR #10](https://github.com/DataDog/libdd-c/pull/10), rather than importing the
+old dependency copies from dd-win-prof. The current sources, including nanopb
+0.4.9.3, are documented in [`vendor/README.md`](../../vendor/README.md), with exact
+pins, configuration and checksums in [`vendor/manifest.json`](../../vendor/manifest.json).
+The profile component does not modify those sources or their inventory.
 
-| Files under `profiling/` | Upstream path/version | License |
-| --- | --- | --- |
-| `vendor/verstable.h` | `hashtable/verstable.h`, 2.2.1 | MIT |
-| `vendor/rapidhash.h` | `hashtable/rapidhash.h`, V3 | MIT |
-| `vendor/pb{,_common,_encode}.{h,c}` (existing files) | `pprof/`, nanopb 0.4.9.2 | zlib |
-| `vendor/zstd.c` | `pprof/zstd.c`, Zstd 1.5.7 amalgamation | BSD-3-Clause |
-| `vendor/zstd.h` | embedded zstd_errors.h/zstd.h sections from that amalgamation | BSD-3-Clause |
-| `schema/profile.proto` | dd-win-prof `src/integration-tests/profile.proto`, Google pprof | Apache-2.0 |
+The earlier dd-win-prof dependency snapshot originated from dd-trace-rb
+`a86f6905b5b420177228cd7f7852636c22e0e6cd`. That history is not the source pin for
+the current private dependency target. No Ruby runtime/GC code, copied pprof
+schema, iOS source or Rust binary is included in this component.
 
-Inherited modifications: nanopb callback streaming is enabled, dynamic allocation
-is disabled; the Zstd amalgamation restricts compression strategies to level 1,
-excludes threading/assembly, and supports static-workspace streaming. External
-nanopb/Zstd symbols are mechanically prefixed; embedded component notices remain.
-There is no vendor decoder, Ruby runtime/GC code, iOS source or Rust binary.
-`vendor/symbols.cmake` maps original names privately, including helpers that may
-be emitted by MSVC. Public includes do not expose these headers.
+Private include paths and the shared `vendor/symbols.cmake` mapping isolate the
+engine's dependency references. Symbol checks audit both the engine and private
+dependency archives. Public includes do not expose vendor headers.
 
-`licenses/` retains the five third-party license texts and the inherited
-dd-trace-rb license and NOTICE. Zstd's BSD license comes from upstream
-`tools/zstd-update/LICENSE`. Root `LICENSE-3rdparty.csv` inventories the third-party
-components; dd-trace-rb is the snapshot origin recorded above, not an additional
-third-party component.
-Source consumers distributing binaries must retain applicable notices; no install
+Applicable dependency notices and license texts remain in the repository root
+and `vendor/licenses/`; follow the [dependency policy](../../DEPENDENCIES.md).
+Source consumers distributing binaries must retain applicable notices. No install
 or packaging rules are imposed by this feature.
 
 ## Test-only dependencies
 
-Independent decoder: system libzstd >= 1.5.5, otherwise upstream Zstd 1.5.7:
-`https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz`,
-SHA256 `eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3`.
-The fetched directory is excluded from install artifacts. Only explicit test
-configuration fetches or links it. Correctness tests use a separately implemented
-protobuf wire decoder. Optional symbol checks use Python's standard library.
+An independent decoder is required: system libzstd >= 1.5.5 through pkg-config,
+or local upstream Zstd sources supplied using
+`DDC_PROFILING_TEST_ZSTD_SOURCE_DIR`. Configure and build do not download it.
+Correctness tests use a separately implemented protobuf wire decoder. Optional
+symbol checks use Python's standard library.

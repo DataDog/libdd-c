@@ -18,6 +18,7 @@ typedef enum {
   DDC_PROFILE_COMPRESSION,
   DDC_PROFILE_LIMIT
 } ddc_profile_status;
+/* Borrowed UTF-8 bytes, not necessarily NUL-terminated; {NULL, 0} is empty. */
 typedef struct {
   const char *ptr;
   size_t len;
@@ -73,7 +74,7 @@ void ddc_profile_destroy(ddc_profile *profile);
 /* IDs belong to one instance and one reset generation. Zero denotes absent/empty
  * metadata, but is not a valid stack or label-set. Never mix IDs across instances. */
 ddc_profile_status ddc_profile_intern_string(
-    ddc_profile *, const char *, size_t, ddc_profile_id *
+    ddc_profile *, ddc_profile_string_view, ddc_profile_id *
 );
 ddc_profile_status ddc_profile_intern_mapping(
     ddc_profile *, const ddc_profile_mapping *, ddc_profile_id *

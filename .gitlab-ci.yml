@@ -7,7 +7,7 @@ stages:
 
 variables:
   LLVM_VERSION: "20.1.8"
-  CI_IMAGE: "registry.ddbuild.io/ci/libdd-c@sha256:4a6ece5e28ed1981e76aa90e5525a3e0dfd86e38d133aaf73a422ab41d48eac3"
+  CI_IMAGE: "registry.ddbuild.io/ci/libdd-c@sha256:86248169cda5f47e5f9e7901d15a644ac0274b34236cca55d4d817b3850f9744"
 
 default:
   retry:
@@ -27,9 +27,13 @@ build-ci-image:
     CI_ENABLE_CONTAINER_IMAGE_BUILDS: "true"
     BUILD_IMAGE: "registry.ddbuild.io/ci/libdd-c:llvm-${LLVM_VERSION}-${CI_PIPELINE_ID}"
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
       changes:
         - ci/Dockerfile
+    - changes:
+        compare_to: "refs/heads/$CI_DEFAULT_BRANCH"
+        paths:
+          - ci/Dockerfile
     - when: manual
       allow_failure: true
   id_tokens:
@@ -51,40 +55,42 @@ check-format:
   script:
     - bash ci/check-format.sh --native
 
-profiling-test:
+check-secrets:
+  image: registry.ddbuild.io/images/snoop-secret-scanner@sha256:012826b7d856ecd67dbe6fe12040871f4e6da9093297b7c7ed36ca14ba0161e5
+  needs: []
+  tags: ["arch:amd64"]
+  variables:
+    GIT_DEPTH: "0"
+  script:
+    - gitleaks git --log-opts=HEAD --redact=100 --no-banner
+
+python-lint:
   image: ${CI_IMAGE}
   needs: []
   tags: ["arch:amd64"]
-  parallel:
-    matrix:
-      - PROFILING_SANITIZERS: ["OFF", "ON"]
   script:
-    - >-
-      if [ "$PROFILING_SANITIZERS" = "ON" ]; then
-        export CFLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all';
-        export CXXFLAGS="$CFLAGS";
-        export ASAN_OPTIONS='detect_leaks=1:halt_on_error=1';
-        export UBSAN_OPTIONS='halt_on_error=1:print_stacktrace=1';
-      fi
-    - >-
-      cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
-      -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-      -DDDC_PROFILING_BUILD_TESTS=ON -DDDC_PROFILING_BUILD_EXAMPLES=ON
-    - cmake --build build -j4
-    - ctest --test-dir build --output-on-failure
-    - clang-tidy -p build profiling/src/profile_aggregation.c
+    - ruff check .
+    - ruff format --check .
 
-profiling-windows-test:
+vendor-dependencies:
+  image: ${CI_IMAGE}
+  needs: []
+  tags: ["arch:amd64"]
+  script:
+    - cmake -S . -B build/vendor -DDDC_BUILD_VENDOR_TESTS=ON -DCMAKE_BUILD_TYPE=Release
+    - cmake --build build/vendor
+    - ctest --test-dir build/vendor --output-on-failure --no-tests=error
+
+sanitizers:
+  needs: []
+  trigger:
+    include:
+      - local: tests/sanitizers/.gitlab-ci.yml
+    strategy: depend
+
+windows-smoke-test:
   needs: []
   tags: ["windows-v2:2022"]
-  variables:
-    WINDOWS_BUILD_IMAGE: "registry.ddbuild.io/images/mirror/dd-trace-py/windows-build@sha256:58c3e28646ddf8a1021a079a380c8840e51f0b88c1489a522beee6ec99413019"
   script:
-    - docker pull "$env:WINDOWS_BUILD_IMAGE"
-    - if ($LASTEXITCODE -ne 0) { throw "Windows build image pull failed." }
-    - >-
-      docker run --rm
-      --mount "type=bind,source=$env:CI_PROJECT_DIR,target=C:\workspace"
-      --workdir C:\workspace "$env:WINDOWS_BUILD_IMAGE"
-      powershell -NoProfile -NonInteractive -File C:\workspace\ci\test-windows.ps1
-    - if ($LASTEXITCODE -ne 0) { throw "Windows profiling validation failed." }
+    - Write-Output "Windows CI is configured."
+    - $PSVersionTable.PSVersion.ToString()

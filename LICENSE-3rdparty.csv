@@ -1,6 +1,5 @@
 Component,Origin,License,Copyright
-Verstable 2.2.1,https://github.com/JacksonAllan/Verstable (via dd-trace-rb a86f6905b5b420177228cd7f7852636c22e0e6cd),MIT,Copyright 2023-2025 Jackson L. Allan
-rapidhash V3,https://github.com/Nicoshev/rapidhash (via dd-trace-rb a86f6905b5b420177228cd7f7852636c22e0e6cd),MIT,Copyright 2025 Nicolas De Carli
-nanopb 0.4.9.2,https://github.com/nanopb/nanopb (via dd-trace-rb a86f6905b5b420177228cd7f7852636c22e0e6cd),Zlib,Copyright 2011 Petteri Aimonen
-Zstandard 1.5.7,https://github.com/facebook/zstd (via dd-trace-rb a86f6905b5b420177228cd7f7852636c22e0e6cd),BSD-3-Clause,Copyright Meta Platforms Inc. and affiliates; embedded component notices retained
-Google pprof schema,https://github.com/google/pprof/blob/main/proto/profile.proto (via dd-win-prof 86dd462ebad979855ac7119017a813fe9748f9ad),Apache-2.0,Copyright 2016 Google Inc.
+Verstable 2.2.1,https://github.com/JacksonAllan/Verstable/tree/dd83033fb72736a1d2332e43b84b7794b5d19635,MIT,Copyright (c) 2023-2025 Jackson L. Allan
+rapidhash V3,https://github.com/Nicoshev/rapidhash/tree/bc4b4baa48a15ff52ff4725e1ccdcda62815221c,MIT,Copyright (C) 2025 Nicolas De Carli
+nanopb 0.4.9.3,https://github.com/nanopb/nanopb/tree/93550bb52a6216a7396d0a168a42b3a88223d811,Zlib,Copyright (c) 2011 Petteri Aimonen
+Zstandard 1.5.7,https://github.com/facebook/zstd/tree/v1.5.7,BSD-3-Clause,Copyright (c) Meta Platforms Inc. and affiliates; embedded component notices retained
