@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026-Present Datadog, Inc.
+cmake_minimum_required(VERSION 3.21)
+project(ddc_profiling_consumer LANGUAGES C CXX)
+if(NOT TARGET ddc::profiling)
+  if(NOT DDC_SOURCE_DIR)
+    message(FATAL_ERROR "Set DDC_SOURCE_DIR to the libdd-c checkout")
+  endif()
+  add_subdirectory("${DDC_SOURCE_DIR}/profiling" "${CMAKE_CURRENT_BINARY_DIR}/ddc")
+endif()
+add_executable(ddc_profile_example_c profile.c)
+target_link_libraries(ddc_profile_example_c PRIVATE ddc::profiling)
+ddc_instrument(ddc_profile_example_c)
+add_executable(ddc_profile_example_cpp profile.cpp)
+target_compile_features(ddc_profile_example_cpp PRIVATE cxx_std_11)
+ddc_instrument(ddc_profile_example_cpp)
+target_link_libraries(ddc_profile_example_cpp PRIVATE ddc::profiling)
+if(DDC_PROFILING_BUILD_TESTS)
+  add_test(NAME ddc_profile_consumer_c COMMAND ddc_profile_example_c
+    "${CMAKE_CURRENT_BINARY_DIR}/consumer.pprof.zst")
+  add_test(NAME ddc_profile_consumer_cpp COMMAND ddc_profile_example_cpp)
+  set_tests_properties(ddc_profile_consumer_c ddc_profile_consumer_cpp PROPERTIES TIMEOUT 60)
+endif()

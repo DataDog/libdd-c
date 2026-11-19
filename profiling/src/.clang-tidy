@@ -1,0 +1,4 @@
+# Annex K *_s functions are optional in C11 and unavailable on supported libcs.
+# Keep the analyzer's bounds/null checks; disable only this API-name heuristic.
+InheritParentConfig: true
+Checks: '-clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling'
