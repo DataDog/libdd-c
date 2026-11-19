@@ -72,6 +72,13 @@ python-lint:
     - ruff check .
     - ruff format --check .
 
+source-release-tests:
+  image: ${CI_IMAGE}
+  needs: []
+  tags: ["arch:amd64"]
+  script:
+    - python3 -m unittest discover -s tests/source_release
+
 vendor-dependencies:
   image: ${CI_IMAGE}
   needs: []

@@ -50,6 +50,34 @@ SDKs will not necessarily consume the entire library. Keep features decoupled
 so consumers can build and use only what they need. Avoid introducing unrelated
 dependencies or requiring one feature to initialize another without a clear need.
 
+## Source-release copies
+
+Keep comments in the repository. For source distributions, export selected files
+into a new directory. This requires Python >= 3.9 and Clang 20.1.8, already provided
+by the pinned toolchain image. No Python packages or network access are needed:
+
+```sh
+python3 -m unittest discover -s tests/source_release
+python3 tools/source_release.py --output build/zstd-source \
+  vendor/zstd.c vendor/zstd.h vendor/licenses/zstd.txt LICENSE NOTICE
+```
+
+Only C `.c`/`.h` files are minified; other files are copied verbatim. Include the
+applicable license and notice files explicitly. Preprocessor directives and
+comment groups containing copyright, licensing or SPDX markers are retained.
+Elsewhere, ordinary comment bodies become empty comments and horizontal whitespace
+is compacted. Physical line numbers are preserved; columns change.
+
+Clang's raw lexer checks tokens, macro spacing, directive spellings and line numbers
+in C11 and C++17 modes before export. C++-only constructs may be rejected. Changed
+tokens or unrecognized lexer output stop the export. Platform branches are not
+evaluated. The tests also compile the
+exported Zstd source and link C and C++ consumers.
+
+The export preserves relative paths and records input/output hashes and the
+LF-normalized recipe hash in `source-manifest.json`. Canonical vendor files,
+checksums and generation are unchanged.
+
 ## Licensing
 
 Contributions are licensed under the [Apache License, Version 2.0](LICENSE),
