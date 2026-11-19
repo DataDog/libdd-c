@@ -1293,13 +1293,13 @@ static void stack_construction_failures(void) {
     OK(ddc_profile_intern_location(p, &location, &id));
     OK(ddc_profile_intern_stack(p, &id, 1, &stack));
     OK(ddc_profile_intern_labels(p, NULL, 0, &labels));
-    ddc_profile_label filler[400] = {{0}};
+    ddc_profile_label filler[407] = {{0}};
     ddc_profile_id key = str(p, "filler"), unused;
-    for (size_t i = 0; i < 400; i++) {
+    for (size_t i = 0; i < 407; i++) {
       filler[i].key = key;
       filler[i].is_numeric = 1;
     }
-    OK(ddc_profile_intern_labels(p, filler, 400, &unused));
+    OK(ddc_profile_intern_labels(p, filler, 407, &unused));
     int64_t value = 1;
     OK(ddc_profile_record(p, stack, labels, &value, 1, 1, 0));
     buffer before = {0}, after = {0};

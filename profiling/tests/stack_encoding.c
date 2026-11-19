@@ -10,24 +10,22 @@
     }                                                         \
   } while (0)
 
-static void check_payload(
-    ddc_profile *p, const uint32_t *ids, size_t count, bool cached
-) {
+static void check_payload(ddc_profile *p, const uint32_t *ids, size_t count) {
+  uint8_t packed[128], *end = packed;
+  for (size_t i = 0; i < count; i++) end = pack_frame(end, ids[i]);
+  size_t size = (size_t)(end - packed);
   ddc_profile_id id, again;
-  CHECK(intern(p, STACK, ids, count * sizeof(*ids), &id) == DDC_PROFILE_OK);
-  CHECK(
-      intern(p, STACK, ids, count * sizeof(*ids), &again) == DDC_PROFILE_OK &&
-      id == again
-  );
+  CHECK(intern(p, STACK, packed, size, &id) == DDC_PROFILE_OK);
+  CHECK(intern(p, STACK, packed, size, &again) == DDC_PROFILE_OK && id == again);
   entry *stack = lookup(p, id, STACK);
-  CHECK((stack->packed_stack_size <= stack->k.size) == cached);
+  CHECK(stack->k.size == size && !memcmp(stack->k.data, packed, size));
   uint8_t actual[128], expected[128];
   pb_ostream_t output = pb_ostream_from_buffer(actual, sizeof(actual));
   CHECK(emit_stack(&output, stack));
   pb_ostream_t reference = pb_ostream_from_buffer(expected, sizeof(expected));
   if (count) {
     CHECK(pb_encode_tag(&reference, PB_WT_STRING, 1));
-    CHECK(pb_encode_varint(&reference, packed_stack_size(ids, count)));
+    CHECK(pb_encode_varint(&reference, size));
     for (size_t i = 0; i < count; i++) CHECK(pb_encode_varint(&reference, ids[i]));
   }
   CHECK(output.bytes_written == reference.bytes_written);
@@ -58,8 +56,8 @@ static void configuration_growth(void) {
   CHECK(p->entry_capacity > capacity && bytes > 0);
   CHECK(lookup(p, frame, LOCATION)->wire == 1);
   entry *cached = lookup(p, stack, STACK);
-  CHECK(cached->packed_stack_size == 1);
-  CHECK(*((const uint8_t *)cached->k.data + cached->k.size) == 1);
+  CHECK(cached->k.size == 1);
+  CHECK(*(const uint8_t *)cached->k.data == 1);
   ++location.address;
   CHECK(ddc_profile_intern_location(p, &location, &other) == DDC_PROFILE_OK);
   CHECK(ddc_profile_intern_stack(p, &other, 1, &other) == DDC_PROFILE_OK);
@@ -78,17 +76,18 @@ int main(void) {
       1, 127, 128, 16383, 16384, 2097151, 2097152, 268435455, 268435456, UINT32_MAX - 1
   };
   uint8_t encoded[64], expected[64];
-  pack_stack(encoded, ids, sizeof(ids) / sizeof(*ids));
+  uint8_t *end = encoded;
+  for (size_t i = 0; i < sizeof(ids) / sizeof(*ids); i++) end = pack_frame(end, ids[i]);
   pb_ostream_t reference = pb_ostream_from_buffer(expected, sizeof(expected));
   for (size_t i = 0; i < sizeof(ids) / sizeof(*ids); i++)
     CHECK(pb_encode_varint(&reference, ids[i]));
-  CHECK(reference.bytes_written == packed_stack_size(ids, sizeof(ids) / sizeof(*ids)));
+  CHECK(reference.bytes_written == (size_t)(end - encoded));
   CHECK(!memcmp(encoded, expected, reference.bytes_written));
-  check_payload(p, ids, sizeof(ids) / sizeof(*ids), true);
-  check_payload(p, NULL, 0, true);
+  check_payload(p, ids, sizeof(ids) / sizeof(*ids));
+  check_payload(p, NULL, 0);
   uint32_t wide[] = {UINT32_MAX - 1, 268435456};
-  check_payload(p, wide, 2, false);
+  check_payload(p, wide, 2);
   ddc_profile_destroy(p);
-  puts("stack encoding: widths, compact keys, cached and uncached emission passed");
+  puts("stack encoding: widths, packed keys and emission passed");
   return 0;
 }
