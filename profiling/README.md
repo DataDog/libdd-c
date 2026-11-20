@@ -141,6 +141,11 @@ Configure, build and tests do not download dependencies. Tests and examples are
 optional and default off. Python 3 enables symbol checks; it is not needed by
 the library.
 
+For independent pprof consumer checks, enable
+`DDC_PROFILING_BUILD_CONSUMER_TESTS`. See the [consumer test guide](tests/consumer/README.md)
+for explicit Go/cache provisioning, coverage, historical negative controls and
+the separate pprof rewrite limitation. Go is not required by ordinary builds.
+
 For sanitizers, follow the [platform guidance](../tests/sanitizers/README.md).
 On macOS use `-DDDC_SANITIZERS=undefined` in a fresh build directory.
 

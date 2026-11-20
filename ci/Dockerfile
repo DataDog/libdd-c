@@ -37,7 +37,15 @@ RUN apt-get update \
     && /opt/python-tools/bin/ruff --version | grep -Fx "ruff ${RUFF_VERSION}" \
     && rm -rf /var/lib/apt/lists/*
 
-ENV PATH="/opt/llvm/bin:/opt/python-tools/bin:${PATH}"
+COPY --from=golang:1.27.3-bookworm /usr/local/go /opt/go
+ENV GOMODCACHE=/opt/go-mod
+COPY profiling/tests/consumer/go.mod profiling/tests/consumer/go.sum /tmp/consumer-deps/
+RUN cd /tmp/consumer-deps \
+    && GO111MODULE=on GOTOOLCHAIN=local /opt/go/bin/go mod download \
+    && chmod -R a+rX /opt/go-mod \
+    && rm -rf /tmp/consumer-deps
+
+ENV PATH="/opt/go/bin:/opt/llvm/bin:/opt/python-tools/bin:${PATH}"
 ENV CC=clang CXX=clang++
 
 USER dog
