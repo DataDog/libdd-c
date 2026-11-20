@@ -37,7 +37,7 @@ RUN apt-get update \
     && /opt/python-tools/bin/ruff --version | grep -Fx "ruff ${RUFF_VERSION}" \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --from=golang:1.27.3-bookworm /usr/local/go /opt/go
+COPY --from=registry.ddbuild.io/images/mirror/golang:1.27.0@sha256:4013ae0f9e7994f8535c58c811f8f863fbed38b72e0d51e6592156f758d66146 /usr/local/go /opt/go
 ENV GOMODCACHE=/opt/go-mod
 COPY profiling/tests/consumer/go.mod profiling/tests/consumer/go.sum /tmp/consumer-deps/
 RUN cd /tmp/consumer-deps \
