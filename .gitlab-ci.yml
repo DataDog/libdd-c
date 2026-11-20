@@ -7,7 +7,7 @@ stages:
 
 variables:
   LLVM_VERSION: "20.1.8"
-  CI_IMAGE: "registry.ddbuild.io/ci/libdd-c@sha256:86248169cda5f47e5f9e7901d15a644ac0274b34236cca55d4d817b3850f9744"
+  CI_IMAGE: "registry.ddbuild.io/ci/libdd-c@sha256:8a6d9b345d3df2f4676e052b1901a6e040885ef25b462a2bfb54284fbeaa2be8"
 
 default:
   retry:
