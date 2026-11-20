@@ -52,6 +52,13 @@ if(DDC_PROFILING_BUILD_TESTS)
   target_link_libraries(ddc_profiling_stack_encoding PRIVATE ddc_profiling)
   ddc_instrument(ddc_profiling_stack_encoding)
   add_test(NAME ddc_profiling_stack_encoding COMMAND ddc_profiling_stack_encoding)
+  add_executable(ddc_profiling_stack_hash_collisions tests/stack_hash_collisions.c)
+  target_include_directories(ddc_profiling_stack_hash_collisions PRIVATE "${ddc_profiling_vendor}")
+  target_compile_definitions(ddc_profiling_stack_hash_collisions PRIVATE
+    ${DDC_PROFILE_VENDOR_SYMBOLS} DDC_PROFILE_TEST_STACK_COLLISIONS DDC_PROFILE_TEST_COLLISIONS)
+  target_link_libraries(ddc_profiling_stack_hash_collisions PRIVATE ddc_profiling)
+  ddc_instrument(ddc_profiling_stack_hash_collisions)
+  add_test(NAME ddc_profiling_stack_hash_collisions COMMAND ddc_profiling_stack_hash_collisions)
   find_package(Python3 QUIET COMPONENTS Interpreter)
   if(Python3_Interpreter_FOUND)
     add_test(NAME ddc_profiling_symbol_parser COMMAND "${Python3_EXECUTABLE}" -B

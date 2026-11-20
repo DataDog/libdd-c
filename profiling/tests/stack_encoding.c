@@ -15,8 +15,11 @@ static void check_payload(ddc_profile *p, const uint32_t *ids, size_t count) {
   for (size_t i = 0; i < count; i++) end = pack_frame(end, ids[i]);
   size_t size = (size_t)(end - packed);
   ddc_profile_id id, again;
-  CHECK(intern(p, STACK, packed, size, &id) == DDC_PROFILE_OK);
-  CHECK(intern(p, STACK, packed, size, &again) == DDC_PROFILE_OK && id == again);
+  CHECK(intern(p, STACK, packed, size, (uint32_t)count, &id) == DDC_PROFILE_OK);
+  CHECK(
+      intern(p, STACK, packed, size, (uint32_t)count, &again) == DDC_PROFILE_OK &&
+      id == again
+  );
   entry *stack = lookup(p, id, STACK);
   CHECK(stack->k.size == size && !memcmp(stack->k.data, packed, size));
   uint8_t actual[128], expected[128];

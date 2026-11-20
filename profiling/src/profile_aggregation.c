@@ -19,19 +19,35 @@ enum {
 typedef struct {
   const void *data;
   size_t size;
-  uint32_t kind;
+  uint32_t kind, depth;
+  uint64_t stack_hash;
 } key;
+static uint64_t stack_hash(const void *data, size_t size) {
+#ifdef DDC_PROFILE_TEST_STACK_COLLISIONS
+  (void)data;
+  (void)size;
+  return UINT64_C(0x12345678abcdef01);
+#else
+  return rapidhash_withSeed(data, size, STACK);
+#endif
+}
 static uint64_t hash_key(key k) {
 #ifdef DDC_PROFILE_TEST_COLLISIONS
   (void)k;
   return 1;
 #else
-  return rapidhash_withSeed(k.data, k.size, k.kind);
+  return k.kind == STACK ? k.stack_hash : rapidhash_withSeed(k.data, k.size, k.kind);
 #endif
 }
 static bool equal_key(key a, key b) {
-  return a.kind == b.kind && a.size == b.size &&
-         (!a.size || !memcmp(a.data, b.data, a.size));
+  if (a.kind != b.kind) {
+    return false;
+  }
+  if (a.kind == STACK) {
+    /* Intentional probabilistic identity: a full-digest collision merges stacks. */
+    return a.depth == b.depth && a.stack_hash == b.stack_hash;
+  }
+  return a.size == b.size && (!a.size || !memcmp(a.data, b.data, a.size));
 }
 static void *allocate(ddc_profile *, size_t);
 static void release(ddc_profile *, void *, size_t);
@@ -290,12 +306,17 @@ static uint8_t *pack_frame(uint8_t *out, uint32_t id) {
 /* Keep the extracted interning transaction intact. */
 // NOLINTNEXTLINE(readability-function-cognitive-complexity)
 static ddc_profile_status intern(
-    ddc_profile *p, uint32_t kind, const void *data, size_t n, ddc_profile_id *out
+    ddc_profile *p,
+    uint32_t kind,
+    const void *data,
+    size_t n,
+    uint32_t depth,
+    ddc_profile_id *out
 ) {
   if (!p || !out || (!data && n)) {
     return DDC_PROFILE_INVALID;
   }
-  key k = {data, n, kind};
+  key k = {data, n, kind, depth, kind == STACK ? stack_hash(data, n) : 0};
   uint32_t index = 0;
   if (kind == STRING) {
     string_map_itr hit = string_map_get(&p->strings, k);
@@ -384,7 +405,7 @@ ddc_profile_status ddc_profile_intern_string(
     *out = 0;
     return DDC_PROFILE_OK;
   }
-  return intern(p, STRING, s.ptr, s.len, out);
+  return intern(p, STRING, s.ptr, s.len, 0, out);
 }
 ddc_profile_status ddc_profile_intern_mapping(
     ddc_profile *p, const ddc_profile_mapping *m, ddc_profile_id *out
@@ -393,7 +414,7 @@ ddc_profile_status ddc_profile_intern_mapping(
       m->memory_limit < m->memory_start) {
     return DDC_PROFILE_INVALID;
   }
-  return intern(p, MAPPING, m, sizeof(*m), out);
+  return intern(p, MAPPING, m, sizeof(*m), 0, out);
 }
 ddc_profile_status ddc_profile_intern_function(
     ddc_profile *p, const ddc_profile_function *f, ddc_profile_id *out
@@ -402,7 +423,7 @@ ddc_profile_status ddc_profile_intern_function(
       !valid(p, f->filename, STRING)) {
     return DDC_PROFILE_INVALID;
   }
-  return intern(p, FUNCTION, f, sizeof(*f), out);
+  return intern(p, FUNCTION, f, sizeof(*f), 0, out);
 }
 ddc_profile_status ddc_profile_intern_location(
     ddc_profile *p, const ddc_profile_location *l, ddc_profile_id *out
@@ -411,7 +432,7 @@ ddc_profile_status ddc_profile_intern_location(
     return DDC_PROFILE_INVALID;
   }
   ddc_profile_location location = *l;
-  ddc_profile_status status = intern(p, LOCATION, &location, sizeof(location), out);
+  ddc_profile_status status = intern(p, LOCATION, &location, sizeof(location), 0, out);
   if (status == DDC_PROFILE_OK && location.mapping && location.function) {
     entry *mapping = lookup(p, location.mapping, MAPPING);
     const ddc_profile_function *function =
@@ -446,7 +467,7 @@ ddc_profile_status ddc_profile_intern_stack(
     }
     end = pack_frame(end, location->wire);
   }
-  return intern(p, STACK, packed, (size_t)(end - packed), out);
+  return intern(p, STACK, packed, (size_t)(end - packed), (uint32_t)n, out);
 }
 ddc_profile_status ddc_profile_intern_labels(
     ddc_profile *p, const ddc_profile_label *labels, size_t n, ddc_profile_id *out
@@ -480,7 +501,7 @@ ddc_profile_status ddc_profile_intern_labels(
     v[(5 * i) + 3] = (uint64_t)labels[i].num;
     v[(5 * i) + 4] = labels[i].is_numeric;
   }
-  ddc_profile_status s = intern(p, LABELS, v, bytes, out);
+  ddc_profile_status s = intern(p, LABELS, v, bytes, 0, out);
   if (v != local) {
     release(p, v, bytes);
   }
