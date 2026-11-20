@@ -82,24 +82,31 @@ universal ingestion-speed improvement.
 The 256-frame limit bounds the local validation buffer. Longer stacks are rejected
 without truncation or changing the output ID.
 
-## Reuse without hiding string reclamation policy
+## Memory reuse and limits
 
-Profile configuration is copied and survives reset. Metadata payloads and strings
-use separate arenas so generation-local metadata can be reset while string bytes
-remain reusable. Entry arrays, observations, hash tables and the compression
-workspace are owned by the instance.
+Reset clears recorded samples and reuses allocated storage where possible. It may
+free buffers that are much larger than recently needed. Later operations may need
+to allocate again.
 
-String storage has no automatic aging or eviction. The caller knows when reuse
-is worth the retained memory and explicitly clears it at an empty generation
-boundary. Clearing a populated generation is rejected before mutation. Reset and
-clearing do not allocate; string clearing leaves the configuration and compression
-workspace intact.
+This cleanup uses the last three collection cycles that had a successful
+serialization. Cycles with only failed serialization attempts do not advance that
+history, so memory kept after a spike can remain allocated.
 
-Non-string capacity has a separate reset policy based on recent demand and
-successful output. It retains normal working capacity and releases excessive
-spare capacity after spikes. Neither that policy nor streaming output provides a
-hard total-memory bound. Observations accumulate until reset, and string storage
-can keep growing across resets until explicit clearing or destruction.
+Reset does not clear cached strings or free the compression workspace. Strings
+remain until explicitly cleared or the instance is destroyed. The workspace
+remains until destruction.
+
+**The library does not enforce a total memory limit. SDKs must set their own
+limits:**
+
+- Limit how much data is collected in one profile.
+- After **x consecutive serialization failures**, stop adding samples to that
+  profile. Retry it without adding more samples, or discard it and reset before
+  collecting another.
+- Choose when to clear cached strings, especially when string values change often.
+- To release all memory owned by an instance, destroy it.
+
+Here, **x is chosen and enforced by the SDK**, not by the library.
 
 ## Streaming and deterministic output
 
@@ -129,7 +136,7 @@ a nonempty unit.
 
 A failed record must not partially commit an observation or update its sums.
 Capacity growth may survive a failed operation. Serialization is non-consuming,
-but can intern metadata or allocate caches and workspace; it is not a read-only
+but can intern strings and grow entry and string storage; it is not a read-only
 operation on the instance.
 
 A sink can fail after accepting bytes. The library cannot roll back an external
