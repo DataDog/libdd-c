@@ -1287,13 +1287,13 @@ static void stack_construction_failures(void) {
     OK(ddc_profile_intern_location(p, &location, &id));
     OK(ddc_profile_intern_stack(p, &id, 1, &stack));
     OK(ddc_profile_intern_labels(p, NULL, 0, &labels));
-    ddc_profile_label filler[407] = {{0}};
+    ddc_profile_label filler[678] = {{0}};
     ddc_profile_id key = str(p, "filler"), unused;
-    for (size_t i = 0; i < 407; i++) {
+    for (size_t i = 0; i < 678; i++) {
       filler[i].key = key;
       filler[i].is_numeric = 1;
     }
-    OK(ddc_profile_intern_labels(p, filler, 407, &unused));
+    OK(ddc_profile_intern_labels(p, filler, 678, &unused));
     int64_t value = 1;
     OK(ddc_profile_record(p, stack, labels, &value, 1, 1, 0));
     buffer before = {0}, after = {0};
@@ -1418,6 +1418,24 @@ static void utf8_and_validation(void) {
   CHECK(ddc_profile_serialize(p, INT64_MIN, 0, sink, &b) == DDC_PROFILE_INVALID);
   CHECK(ddc_profile_serialize(p, 0, 1, NULL, &b) == DDC_PROFILE_INVALID);
   CHECK(ddc_profile_serialize(NULL, 0, 1, sink, &b) == DDC_PROFILE_INVALID);
+  /* Oversized (>4 KiB) sample exercises the nanopb sizing-stream fallback path. */
+  ddc_profile_label many[400] = {{0}};
+  for (size_t i = 0; i < 400; ++i) {
+    many[i].key = key_a;
+    many[i].is_numeric = 1;
+    many[i].num = -(int64_t)(i + 1);
+  }
+  ddc_profile_id many_labels = 0, stack = 0;
+  OK(ddc_profile_intern_labels(p, many, 400, &many_labels));
+  OK(ddc_profile_intern_stack(p, NULL, 0, &stack));
+  int64_t v = 42;
+  OK(ddc_profile_record(p, stack, many_labels, &v, 1, 1, 123));
+  OK(ddc_profile_serialize(p, 0, 1, sink, &b));
+  uint8_t *storage = NULL;
+  view profile = decode(&b, &storage);
+  CHECK(fields(profile, 2) == 1 && fields(sub(profile, 2), 3) == 401);
+  free(storage);
+  free(b.bytes);
   /* Interleaving oversized (>16 KiB) strings must not strand partial blocks. */
   OK(ddc_profile_reset(p));
   OK(ddc_profile_clear_strings(p));
