@@ -33,7 +33,7 @@ cmake --build /tmp/ddc-consumer
 2. **Intern metadata**: strings, mappings, functions, locations, stacks and labels.
    Keep their IDs for subsequent calls. Stacks are leaf-first, with at most
    `DDC_PROFILE_MAX_STACK_DEPTH` (256) frames. Intern empty stacks and label sets
-   too; zero is not a valid stack or label-set ID.
+   too; zero is not a valid stack, label-set or label key ID.
 3. **Record** with `ddc_profile_record`, passing one signed 64-bit value per sample
    type. Without a timestamp, matching stacks and ordered labels aggregate with
    saturating sums. With a timestamp, each call remains a separate sample, even
@@ -56,7 +56,8 @@ See the [public header](include/ddc/profiling.h) for the API declarations.
 
 String inputs use `ddc_profile_string_view`, a `{ptr, len}` pair. Retained inputs
 are copied. Strings need not be NUL-terminated; embedded NUL bytes are preserved.
-Use valid UTF-8, and `{NULL, 0}` for an empty string.
+Strings are validated as UTF-8 (invalid UTF-8 returns `DDC_PROFILE_INVALID`);
+use `{NULL, 0}` for an empty string.
 
 For C strings, the optional `ddc/profiling_helpers.h` provides
 `ddc_profile_string_view_from_cstr`:

@@ -50,7 +50,7 @@ static void map_free(void *v, size_t n, ddc_profile **p) { release(*p, v, n); }
 typedef struct arena {
   struct arena *next;
   size_t used, capacity;
-  uint64_t data[1];
+  uint64_t data[];
 } arena;
 /* Cache values never escape map operations: insert/erase may relocate them. */
 typedef struct {
@@ -72,8 +72,17 @@ enum {
   STRING_FLOOR = 256,
   ARENA_FLOOR = 16384,
   OBS_FLOOR = 8192,
-  OBS_BYTES = 384 * 1024
+  OBS_BYTES = 384 * 1024,
+  STAGING_SIZE = 16384
 };
+/* Hashed/memcmp'd metadata structs must have no implicit padding. */
+_Static_assert(sizeof(ddc_profile_mapping) == 5 * sizeof(uint64_t), "mapping padding");
+_Static_assert(
+    sizeof(ddc_profile_function) == 4 * sizeof(uint64_t), "function padding"
+);
+_Static_assert(
+    sizeof(ddc_profile_location) == 4 * sizeof(uint64_t), "location padding"
+);
 typedef struct {
   size_t observations, entries, sums, arena_bytes;
 } demand;
@@ -117,11 +126,12 @@ struct ddc_profile {
   size_t arena_used;
   string_map strings;
   arena *string_blocks, *string_cursor;
-  bool successful_output_pending, needs_empty_label;
+  bool successful_output_pending, needs_empty_label, has_timestamps;
   demand recent[3];
   unsigned recent_slot;
+  /* Holds Zstd static CCtx followed by 2 * STAGING_SIZE I/O staging buffers. */
   void *workspace;
-  size_t workspace_size;
+  size_t workspace_size, zstd_size;
   entry *entries;
   size_t entry_count, entry_capacity;
   uint32_t generation, string_count;
@@ -190,8 +200,9 @@ static void free_blocks(ddc_profile *p, arena *a) {
     a = next;
   }
 }
-/* Lists have no allocation-order dependency. A transient cursor skips exhausted
- * retained blocks, including when a large request needs a fresh block. */
+/* Lists have no allocation-order dependency. Oversized fitted blocks are full
+ * immediately and prepended to head so the forward cursor keeps using partial
+ * normal blocks without stranding their free space. */
 static void *block_alloc(
     ddc_profile *p, arena **head, arena **cursor, size_t n, arena **owner
 ) {
@@ -206,7 +217,8 @@ static void *block_alloc(
     a = a->next;
   }
   if (!a) {
-    size_t cap = n > ARENA_FLOOR ? n : ARENA_FLOOR;
+    bool oversized = n > ARENA_FLOOR;
+    size_t cap = oversized ? n : ARENA_FLOOR;
     if (cap > SIZE_MAX - sizeof(arena)) {
       return NULL;
     }
@@ -216,14 +228,21 @@ static void *block_alloc(
     }
     a->used = 0;
     a->capacity = cap;
-    a->next = NULL;
-    if (last) {
-      last->next = a;
-    } else {
+    if (oversized) {
+      a->next = *head;
       *head = a;
+    } else {
+      a->next = NULL;
+      if (last) {
+        last->next = a;
+      } else {
+        *head = a;
+      }
+      if (cursor) {
+        *cursor = a;
+      }
     }
-  }
-  if (cursor) {
+  } else if (cursor) {
     *cursor = a;
   }
   *owner = a;
@@ -287,28 +306,96 @@ static uint8_t *pack_frame(uint8_t *out, uint32_t id) {
   *out++ = (uint8_t)id;
   return out;
 }
-/* Keep the extracted interning transaction intact. */
-// NOLINTNEXTLINE(readability-function-cognitive-complexity)
-static ddc_profile_status intern(
-    ddc_profile *p, uint32_t kind, const void *data, size_t n, ddc_profile_id *out
-) {
-  if (!p || !out || (!data && n)) {
-    return DDC_PROFILE_INVALID;
+static bool utf8_ok(ddc_profile_string_view s) {
+  if (!s.ptr && s.len) {
+    return false;
   }
-  key k = {data, n, kind};
-  uint32_t index = 0;
-  if (kind == STRING) {
-    string_map_itr hit = string_map_get(&p->strings, k);
-    if (!string_map_is_end(hit) && hit.data->val.generation == p->generation) {
-      *out = make_id(p, hit.data->val.index);
+  const unsigned char *p = (const unsigned char *)s.ptr;
+  size_t i = 0;
+  while (i < s.len) {
+    while (i + 8 <= s.len) {
+      uint64_t w;
+      memcpy(&w, p + i, sizeof(w));
+      if (w & 0x8080808080808080ULL) {
+        break;
+      }
+      i += 8;
+    }
+    while (i < s.len && p[i] < 128) {
+      i++;
+    }
+    if (i == s.len) {
+      break;
+    }
+    unsigned char c = p[i++];
+    unsigned extra;
+    uint32_t code;
+    uint32_t minimum;
+    if (c >= 0xc2 && c <= 0xdf) {
+      extra = 1;
+      code = c & 31;
+      minimum = 0x80;
+    } else if (c >= 0xe0 && c <= 0xef) {
+      extra = 2;
+      code = c & 15;
+      minimum = 0x800;
+    } else if (c >= 0xf0 && c <= 0xf4) {
+      extra = 3;
+      code = c & 7;
+      minimum = 0x10000;
+    } else {
+      return false;
+    }
+    if (extra > s.len - i) {
+      return false;
+    }
+    while (extra--) {
+      c = p[i++];
+      if ((c & 0xc0) != 0x80) {
+        return false;
+      }
+      code = (code << 6) | (c & 63);
+    }
+    if (code < minimum || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) {
+      return false;
+    }
+  }
+  return true;
+}
+static ddc_profile_status intern_string(
+    ddc_profile *p, const char *data, size_t n, ddc_profile_id *out
+) {
+  key k = {data, n, STRING};
+  string_map_itr it = string_map_get(&p->strings, k);
+  if (!string_map_is_end(it)) {
+    if (it.data->val.generation == p->generation) {
+      *out = make_id(p, it.data->val.index);
       return DDC_PROFILE_OK;
     }
-  } else {
-    intern_map_itr hit = intern_map_get(&p->interns, k);
-    if (!intern_map_is_end(hit)) {
-      *out = make_id(p, hit.data->val);
-      return DDC_PROFILE_OK;
+    /* Cached bytes were already UTF-8 validated when inserted. */
+    if (p->entry_count >= UINT32_MAX - 1) {
+      return DDC_PROFILE_LIMIT;
     }
+    if (!grow(
+            p,
+            (void **)&p->entries,
+            &p->entry_capacity,
+            p->entry_count ? p->entry_count + 1 : ENTRY_FLOOR,
+            sizeof(entry)
+        )) {
+      return DDC_PROFILE_NOMEM;
+    }
+    uint32_t index = (uint32_t)p->entry_count;
+    it.data->val.generation = p->generation;
+    it.data->val.index = index;
+    entry *e = &p->entries[p->entry_count];
+    e->k = it.data->key;
+    e->wire = ++p->string_count;
+    *out = make_id(p, (uint32_t)p->entry_count++);
+    return DDC_PROFILE_OK;
+  }
+  if (!utf8_ok((ddc_profile_string_view){data, n})) {
+    return DDC_PROFILE_INVALID;
   }
   if (p->entry_count >= UINT32_MAX - 1) {
     return DDC_PROFILE_LIMIT;
@@ -322,52 +409,77 @@ static ddc_profile_status intern(
       )) {
     return DDC_PROFILE_NOMEM;
   }
-  index = (uint32_t)p->entry_count;
-  if (kind == STRING) {
-    string_map_itr it = string_map_get(&p->strings, k);
-    if (string_map_is_end(it)) {
-      if (!string_map_reserve(&p->strings, STRING_FLOOR)) {
-        return DDC_PROFILE_NOMEM;
-      }
-      arena *owner;
-      void *copy = block_alloc(p, &p->string_blocks, &p->string_cursor, n, &owner);
-      if (!copy) {
-        return DDC_PROFILE_NOMEM;
-      }
-      memcpy(copy, data, n);
-      k.data = copy;
-      cached_string value = {p->generation, index};
-      it = string_map_insert(&p->strings, k, value);
-      if (string_map_is_end(it)) {
-        rollback_payload(p, &p->string_blocks, &p->string_cursor, owner, n);
-        return DDC_PROFILE_NOMEM;
-      }
-    }
-    it.data->val.generation = p->generation;
-    it.data->val.index = index;
-    k = it.data->key;
-  } else {
-    if (!intern_map_reserve(&p->interns, ENTRY_FLOOR)) {
-      return DDC_PROFILE_NOMEM;
-    }
-    arena *owner;
-    void *copy = block_alloc(p, &p->arena, &p->arena_cursor, n, &owner);
-    if (!copy) {
-      return DDC_PROFILE_NOMEM;
-    }
-    if (n) {
-      memcpy(copy, data, n);
-    }
-    k.data = copy;
-    if (intern_map_is_end(intern_map_insert(&p->interns, k, index))) {
-      rollback_payload(p, &p->arena, &p->arena_cursor, owner, n);
-      return DDC_PROFILE_NOMEM;
-    }
-    p->arena_used += aligned_size(n ? n : 1);
+  if (!string_map_reserve(&p->strings, STRING_FLOOR)) {
+    return DDC_PROFILE_NOMEM;
+  }
+  arena *owner;
+  void *copy = block_alloc(p, &p->string_blocks, &p->string_cursor, n, &owner);
+  if (!copy) {
+    return DDC_PROFILE_NOMEM;
+  }
+  memcpy(copy, data, n);
+  k.data = copy;
+  uint32_t index = (uint32_t)p->entry_count;
+  cached_string value = {p->generation, index};
+  it = string_map_insert(&p->strings, k, value);
+  if (string_map_is_end(it)) {
+    rollback_payload(p, &p->string_blocks, &p->string_cursor, owner, n);
+    return DDC_PROFILE_NOMEM;
   }
   entry *e = &p->entries[p->entry_count];
+  e->k = it.data->key;
+  e->wire = ++p->string_count;
+  *out = make_id(p, (uint32_t)p->entry_count++);
+  return DDC_PROFILE_OK;
+}
+static ddc_profile_status intern(
+    ddc_profile *p, uint32_t kind, const void *data, size_t n, ddc_profile_id *out
+) {
+  if (!p || !out || (!data && n)) {
+    return DDC_PROFILE_INVALID;
+  }
+  if (kind == STRING) {
+    return intern_string(p, (const char *)data, n, out);
+  }
+  key k = {data, n, kind};
+  intern_map_itr hit = intern_map_get(&p->interns, k);
+  if (!intern_map_is_end(hit)) {
+    *out = make_id(p, hit.data->val);
+    return DDC_PROFILE_OK;
+  }
+  if (p->entry_count >= UINT32_MAX - 1) {
+    return DDC_PROFILE_LIMIT;
+  }
+  if (!grow(
+          p,
+          (void **)&p->entries,
+          &p->entry_capacity,
+          p->entry_count ? p->entry_count + 1 : ENTRY_FLOOR,
+          sizeof(entry)
+      )) {
+    return DDC_PROFILE_NOMEM;
+  }
+  if (!intern_map_reserve(&p->interns, ENTRY_FLOOR)) {
+    return DDC_PROFILE_NOMEM;
+  }
+  arena *owner;
+  void *copy = block_alloc(p, &p->arena, &p->arena_cursor, n, &owner);
+  if (!copy) {
+    return DDC_PROFILE_NOMEM;
+  }
+  if (n) {
+    memcpy(copy, data, n);
+  }
+  k.data = copy;
+  uint32_t index = (uint32_t)p->entry_count;
+  if (intern_map_is_end(intern_map_insert(&p->interns, k, index))) {
+    rollback_payload(p, &p->arena, &p->arena_cursor, owner, n);
+    return DDC_PROFILE_NOMEM;
+  }
+  p->arena_used += aligned_size(n ? n : 1);
+  entry *e = &p->entries[p->entry_count];
   e->k = k;
-  e->wire = kind == STRING ? ++p->string_count : index + 1;
+  e->wire = index + 1;
   if (kind == MAPPING) {
     e->mapping_flags = 0;
   }
@@ -451,13 +563,13 @@ ddc_profile_status ddc_profile_intern_stack(
 ddc_profile_status ddc_profile_intern_labels(
     ddc_profile *p, const ddc_profile_label *labels, size_t n, ddc_profile_id *out
 ) {
-  if (!p || !out || (!labels && n) || n > SIZE_MAX / sizeof(ddc_profile_label)) {
+  if (!p || !out || (!labels && n) || n > SIZE_MAX / (5 * sizeof(uint64_t))) {
     return DDC_PROFILE_INVALID;
   }
   bool needs_empty_label = false;
   for (size_t i = 0; i < n; i++) {
     const ddc_profile_label *l = &labels[i];
-    if (!valid(p, l->key, STRING) || !valid(p, l->str, STRING) ||
+    if (!lookup(p, l->key, STRING) || !valid(p, l->str, STRING) ||
         !valid(p, l->num_unit, STRING) || l->is_numeric > 1 ||
         (l->is_numeric ? l->str != 0 : (l->num != 0 || l->num_unit != 0))) {
       return DDC_PROFILE_INVALID;
@@ -545,11 +657,12 @@ ddc_profile_status ddc_profile_reset(ddc_profile *p) {
     p->capacity = 0;
   }
   size_t retained = 0;
+  size_t arena_limit =
+      keep.arena_bytes <= SIZE_MAX / 4 ? 4 * keep.arena_bytes : SIZE_MAX;
   arena **link = &p->arena;
   while (*link) {
     arena *a = *link;
-    if (excessive(a->capacity, keep.arena_bytes) ||
-        excessive(retained, keep.arena_bytes)) {
+    if (a->capacity > arena_limit || retained > arena_limit - a->capacity) {
       *link = a->next;
       release(p, a, sizeof(arena) + a->capacity);
       continue;
@@ -563,6 +676,7 @@ ddc_profile_status ddc_profile_reset(ddc_profile *p) {
   p->timestamp_key = 0;
   p->successful_output_pending = false;
   p->needs_empty_label = false;
+  p->has_timestamps = false;
   ++p->generation;
   return DDC_PROFILE_OK;
 }
@@ -589,60 +703,21 @@ static ddc_profile_status prepare_workspace(ddc_profile *p) {
   }
   ZSTD_compressionParameters params = ZSTD_getCParams(1, 0, 0);
   params.windowLog = 17;
-  size_t size = ZSTD_estimateCStreamSize_usingCParams(params);
-  if (ZSTD_isError(size)) {
+  size_t zstd_size = ZSTD_estimateCStreamSize_usingCParams(params);
+  if (ZSTD_isError(zstd_size)) {
     return DDC_PROFILE_COMPRESSION;
   }
-  p->workspace = allocate(p, size);
+  if (zstd_size > SIZE_MAX - (2 * (size_t)STAGING_SIZE)) {
+    return DDC_PROFILE_NOMEM;
+  }
+  size_t total = zstd_size + (2 * (size_t)STAGING_SIZE);
+  p->workspace = allocate(p, total);
   if (!p->workspace) {
     return DDC_PROFILE_NOMEM;
   }
-  p->workspace_size = size;
+  p->zstd_size = zstd_size;
+  p->workspace_size = total;
   return DDC_PROFILE_OK;
-}
-static bool utf8_ok(ddc_profile_string_view s) {
-  if (!s.ptr && s.len) {
-    return false;
-  }
-  const unsigned char *p = (const unsigned char *)s.ptr;
-  for (size_t i = 0; i < s.len;) {
-    unsigned char c = p[i++];
-    if (c < 128) {
-      continue;
-    }
-    unsigned extra;
-    uint32_t code;
-    uint32_t minimum;
-    if (c >= 0xc2 && c <= 0xdf) {
-      extra = 1;
-      code = c & 31;
-      minimum = 0x80;
-    } else if (c >= 0xe0 && c <= 0xef) {
-      extra = 2;
-      code = c & 15;
-      minimum = 0x800;
-    } else if (c >= 0xf0 && c <= 0xf4) {
-      extra = 3;
-      code = c & 7;
-      minimum = 0x10000;
-    } else {
-      return false;
-    }
-    if (extra > s.len - i) {
-      return false;
-    }
-    while (extra--) {
-      c = p[i++];
-      if ((c & 0xc0) != 0x80) {
-        return false;
-      }
-      code = (code << 6) | (c & 63);
-    }
-    if (code < minimum || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) {
-      return false;
-    }
-  }
-  return true;
 }
 ddc_profile_status ddc_profile_create(
     const ddc_profile_value_type *types,
@@ -792,8 +867,11 @@ ddc_profile_status ddc_profile_record(
   o->timestamp = timestamp;
   o->has_timestamp = (uint64_t)has_timestamp;
   memcpy(o + 1, values, n * sizeof(int64_t));
-  if (has_timestamp && !timestamp) {
-    p->needs_empty_label = true;
+  if (has_timestamp) {
+    p->has_timestamps = true;
+    if (!timestamp) {
+      p->needs_empty_label = true;
+    }
   }
   ++p->count;
   return DDC_PROFILE_OK;
@@ -809,8 +887,14 @@ static bool message(
     pb_ostream_t *s, uint32_t tag, emit_fn f, ddc_profile *p, const void *v
 ) {
   pb_ostream_t size = PB_OSTREAM_SIZING;
-  return f(&size, p, v) && pb_encode_tag(s, PB_WT_STRING, tag) &&
-         pb_encode_varint(s, size.bytes_written) && f(s, p, v);
+  if (!f(&size, p, v) || !pb_encode_tag(s, PB_WT_STRING, tag) ||
+      !pb_encode_varint(s, size.bytes_written)) {
+    return false;
+  }
+  if (!s->callback) {
+    return pb_write(s, NULL, size.bytes_written);
+  }
+  return f(s, p, v);
 }
 static bool emit_type(pb_ostream_t *s, ddc_profile *p, const void *v) {
   const value_type *t = v;
@@ -890,13 +974,13 @@ typedef struct {
   void *context;
   ddc_profile_status status;
   size_t used;
-  uint8_t input[16384], output[16384];
+  uint8_t *input, *output;
 } compressor;
 static bool compress_chunk(compressor *c, ZSTD_EndDirective mode) {
   ZSTD_inBuffer in = {c->input, c->used, 0};
   size_t remaining;
   do {
-    ZSTD_outBuffer out = {c->output, sizeof(c->output), 0};
+    ZSTD_outBuffer out = {c->output, STAGING_SIZE, 0};
     remaining = ZSTD_compressStream2(c->zstd, &out, &in, mode);
     if (ZSTD_isError(remaining)) {
       c->status = DDC_PROFILE_COMPRESSION;
@@ -913,7 +997,7 @@ static bool compress_chunk(compressor *c, ZSTD_EndDirective mode) {
 static bool compressed_write(pb_ostream_t *s, const pb_byte_t *bytes, size_t n) {
   compressor *c = s->state;
   while (n) {
-    size_t amount = sizeof(c->input) - c->used;
+    size_t amount = (size_t)STAGING_SIZE - c->used;
     if (amount > n) {
       amount = n;
     }
@@ -921,7 +1005,7 @@ static bool compressed_write(pb_ostream_t *s, const pb_byte_t *bytes, size_t n) 
     c->used += amount;
     bytes += amount;
     n -= amount;
-    if (c->used == sizeof(c->input) && !compress_chunk(c, ZSTD_e_continue)) {
+    if (c->used == STAGING_SIZE && !compress_chunk(c, ZSTD_e_continue)) {
       return false;
     }
   }
@@ -952,20 +1036,20 @@ ddc_profile_status ddc_profile_serialize(
     }
     config += p->types[i].unit_len + 1;
   }
-  ddc_profile_status st = ddc_profile_intern_string(
-      p, (ddc_profile_string_view){"end_timestamp_ns", 16}, &p->timestamp_key
-  );
-  if (st != DDC_PROFILE_OK) {
-    return st;
-  }
-  st = prepare_workspace(p);
-  if (st != DDC_PROFILE_OK) {
-    return st;
+  if (p->has_timestamps) {
+    ddc_profile_status st = ddc_profile_intern_string(
+        p, (ddc_profile_string_view){"end_timestamp_ns", 16}, &p->timestamp_key
+    );
+    if (st != DDC_PROFILE_OK) {
+      return st;
+    }
   }
   compressor c = {0};
   c.sink = sink;
   c.context = context;
-  c.zstd = ZSTD_initStaticCCtx(p->workspace, p->workspace_size);
+  c.input = (uint8_t *)p->workspace + p->zstd_size;
+  c.output = c.input + STAGING_SIZE;
+  c.zstd = ZSTD_initStaticCCtx(p->workspace, p->zstd_size);
   if (!c.zstd ||
       ZSTD_isError(ZSTD_CCtx_setParameter(c.zstd, ZSTD_c_compressionLevel, 1)) ||
       ZSTD_isError(ZSTD_CCtx_setParameter(c.zstd, ZSTD_c_windowLog, 17))) {
