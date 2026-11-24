@@ -9,6 +9,7 @@ if(NOT ddc_go_version MATCHES "^go([0-9]+\\.[0-9]+)" OR CMAKE_MATCH_1 VERSION_LE
 endif()
 
 add_executable(ddc_consumer_fixtures generator/fixtures.c)
+target_compile_features(ddc_consumer_fixtures PRIVATE c_std_99)
 target_link_libraries(ddc_consumer_fixtures PRIVATE ddc::profiling)
 ddc_instrument(ddc_consumer_fixtures)
 
