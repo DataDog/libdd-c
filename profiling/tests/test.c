@@ -6,7 +6,6 @@
 #include <string.h>
 
 #include "ddc/profiling_helpers.h"
-#define ZSTD_STATIC_LINKING_ONLY
 #include "zstd.h"
 #define CHECK(x)                                              \
   do {                                                        \
@@ -132,15 +131,9 @@ static view decode(buffer *b, uint8_t **storage) {
   size_t cap = 32 * 1024 * 1024;
   *storage = malloc(cap);
   CHECK(*storage);
-  size_t ws = ZSTD_estimateDCtxSize();
-  void *workspace = malloc(ws);
-  CHECK(workspace);
-  ZSTD_DCtx *ctx = ZSTD_initStaticDCtx(workspace, ws);
-  CHECK(ctx);
-  size_t n = ZSTD_decompressDCtx(ctx, *storage, cap, b->bytes, b->n);
+  size_t n = ZSTD_decompress(*storage, cap, b->bytes, b->n);
   if (ZSTD_isError(n)) fprintf(stderr, "decompress: %s\n", ZSTD_getErrorName(n));
   CHECK(!ZSTD_isError(n));
-  free(workspace);
   return (view){*storage, *storage + n};
 }
 static ddc_profile_id str(ddc_profile *p, const char *s) {
@@ -242,8 +235,8 @@ static void semantics(const char *output) {
   allocation a = {0};
   ddc_profile_allocator allocator = {&a, test_alloc, test_free};
   ddc_profile_value_type types[] = {
-      {{"cpu-time", sizeof("cpu-time") - 1},
-       {"nanoseconds", sizeof("nanoseconds") - 1}},
+      {{"cpu-time", sizeof("cpu-time") - 1}, {"nanoseconds", sizeof("nanoseconds") - 1}
+      },
       {{"wall-time", sizeof("wall-time") - 1},
        {"nanoseconds", sizeof("nanoseconds") - 1}}
   };
@@ -406,7 +399,7 @@ static void semantics(const char *output) {
   OK(ddc_profile_serialize(p, 0, 0, sink, &b));
   profile = decode(&b, &decoded);
   CHECK(fields(profile, 2) == 0 && fields(profile, 4) == 0);
-  CHECK(fields(profile, 6) == 5);
+  CHECK(fields(profile, 6) == 4);
   free(decoded);
   OK(ddc_profile_intern_stack(p, NULL, 0, &stack));
   OK(ddc_profile_intern_labels(p, NULL, 0, &labels));
@@ -798,7 +791,7 @@ static void string_cycles(void) {
   OK(ddc_profile_serialize(p, 0, 1, sink, &b));
   uint8_t *storage;
   view v = decode(&b, &storage);
-  CHECK(fields(v, 6) == 4 && fields(v, 2) == 0);
+  CHECK(fields(v, 6) == 3 && fields(v, 2) == 0);
   free(storage);
   OK(ddc_profile_reset(p));
   size_t calls = a.calls;
@@ -1042,7 +1035,8 @@ static void growth_failures(void) {
     char payload[1000];
     for (int i = 0; i < 1400; i++) {
       memset(payload, 'x', sizeof(payload));
-      memcpy(payload, &i, sizeof(i));
+      snprintf(payload, 16, "%08d", i);
+      payload[8] = 'x';
       ddc_profile_id id;
       ddc_profile_status status = ddc_profile_intern_string(
           p, (ddc_profile_string_view){payload, sizeof(payload)}, &id
@@ -1070,8 +1064,7 @@ static void growth_failures(void) {
     a.fail = 0;
     ddc_profile_function f = {stable, stable, stable, 0};
     ddc_profile_id function;
-    OK(
-        ddc_profile_intern_function(p, &f, &function)
+    OK(ddc_profile_intern_function(p, &f, &function)
     ); /* old IDs survived every failure */
     buffer b = {0};
     OK(ddc_profile_serialize(p, 0, 1, sink, &b));
@@ -1087,8 +1080,7 @@ static void growth_failures(void) {
 #endif
 static void sized_definitions(void) {
   char name[] = "wait\0time", unit[] = "nano\0seconds";
-  ddc_profile_value_type types[] = {
-      {{name, sizeof(name) - 1}, {unit, sizeof(unit) - 1}}
+  ddc_profile_value_type types[] = {{{name, sizeof(name) - 1}, {unit, sizeof(unit) - 1}}
   };
   ddc_profile *p = NULL;
   OK(ddc_profile_create(types, 1, 10000000, NULL, &p));
@@ -1293,13 +1285,13 @@ static void stack_construction_failures(void) {
     OK(ddc_profile_intern_location(p, &location, &id));
     OK(ddc_profile_intern_stack(p, &id, 1, &stack));
     OK(ddc_profile_intern_labels(p, NULL, 0, &labels));
-    ddc_profile_label filler[407] = {{0}};
+    ddc_profile_label filler[678] = {{0}};
     ddc_profile_id key = str(p, "filler"), unused;
-    for (size_t i = 0; i < 407; i++) {
+    for (size_t i = 0; i < 678; i++) {
       filler[i].key = key;
       filler[i].is_numeric = 1;
     }
-    OK(ddc_profile_intern_labels(p, filler, 407, &unused));
+    OK(ddc_profile_intern_labels(p, filler, 678, &unused));
     int64_t value = 1;
     OK(ddc_profile_record(p, stack, labels, &value, 1, 1, 0));
     buffer before = {0}, after = {0};
@@ -1358,8 +1350,114 @@ static void stack_depth_limit(void) {
   ddc_profile_destroy(p);
   CHECK(a.live == 0);
 }
+static void utf8_and_validation(void) {
+  allocation a = {0};
+  ddc_profile_allocator allocator = {&a, test_alloc, test_free};
+  ddc_profile_value_type type = {{"cpu", 3}, {"ns", 2}};
+  ddc_profile *p = NULL;
+  OK(ddc_profile_create(&type, 1, 1, &allocator, &p));
+  /* Valid multi-byte UTF-8 including 2/3/4-byte code points past 8-byte ASCII. */
+  const char *valid_utf8[] = {
+      "caf\xc3\xa9",
+      "0123456789abcdef\xe2\x82\xac"
+      "tail",
+      "prefix-01234567-\xf0\x9f\x98\x80-suffix"
+  };
+  for (size_t i = 0; i < sizeof(valid_utf8) / sizeof(*valid_utf8); ++i) {
+    ddc_profile_id first = 0, second = 0;
+    OK(ddc_profile_intern_string(
+        p, ddc_profile_string_view_from_cstr(valid_utf8[i]), &first
+    ));
+    OK(ddc_profile_intern_string(
+        p, ddc_profile_string_view_from_cstr(valid_utf8[i]), &second
+    ));
+    CHECK(first != 0 && first == second);
+  }
+  const char *invalid_utf8[] = {
+      "\xff",
+      "\xc2",
+      "\xc0\x80",
+      "\xed\xa0\x80",
+      "\xf4\x90\x80\x80",
+      "0123456789abcdef\x80"
+  };
+  size_t calls = a.calls;
+  for (size_t i = 0; i < sizeof(invalid_utf8) / sizeof(*invalid_utf8); ++i) {
+    ddc_profile_id id = UINT64_MAX;
+    CHECK(
+        ddc_profile_intern_string(
+            p, ddc_profile_string_view_from_cstr(invalid_utf8[i]), &id
+        ) == DDC_PROFILE_INVALID
+    );
+    CHECK(id == UINT64_MAX && a.calls == calls);
+  }
+  /* Invalid mapping bounds, label combinations, and serialize time ranges. */
+  ddc_profile_mapping bad_map = {200, 100, 0, 0, 0};
+  ddc_profile_id id = UINT64_MAX;
+  CHECK(ddc_profile_intern_mapping(p, &bad_map, &id) == DDC_PROFILE_INVALID);
+  ddc_profile_id key_a = str(p, "a"), key_b = str(p, "b"), val = str(p, "v");
+  ddc_profile_label bad_labels[] = {
+      {key_a, 0, 0, 0, 2},
+      {key_a, val, 0, 1, 1},
+      {key_a, 0, 0, 1, 0},
+      {key_a, 0, val, 0, 0}
+  };
+  for (size_t i = 0; i < sizeof(bad_labels) / sizeof(*bad_labels); ++i) {
+    CHECK(ddc_profile_intern_labels(p, &bad_labels[i], 1, &id) == DDC_PROFILE_INVALID);
+  }
+  ddc_profile_label ab[2] = {{key_a, val, 0, 0, 0}, {key_b, val, 0, 0, 0}};
+  ddc_profile_label ba[2] = {{key_b, val, 0, 0, 0}, {key_a, val, 0, 0, 0}};
+  ddc_profile_id id_ab = 0, id_ba = 0;
+  OK(ddc_profile_intern_labels(p, ab, 2, &id_ab));
+  OK(ddc_profile_intern_labels(p, ba, 2, &id_ba));
+  CHECK(id_ab != id_ba);
+  buffer b = {0};
+  CHECK(ddc_profile_serialize(p, 10, 9, sink, &b) == DDC_PROFILE_INVALID);
+  CHECK(ddc_profile_serialize(p, INT64_MIN, 0, sink, &b) == DDC_PROFILE_INVALID);
+  CHECK(ddc_profile_serialize(p, 0, 1, NULL, &b) == DDC_PROFILE_INVALID);
+  CHECK(ddc_profile_serialize(NULL, 0, 1, sink, &b) == DDC_PROFILE_INVALID);
+  /* Oversized (>64) label set exercises the nanopb streaming fallback path. */
+  ddc_profile_label many[80] = {{0}};
+  for (size_t i = 0; i < 80; ++i) {
+    many[i].key = key_a;
+    many[i].is_numeric = 1;
+    many[i].num = (int64_t)i + 1;
+  }
+  ddc_profile_id many_labels = 0, stack = 0;
+  OK(ddc_profile_intern_labels(p, many, 80, &many_labels));
+  OK(ddc_profile_intern_stack(p, NULL, 0, &stack));
+  int64_t v = 42;
+  OK(ddc_profile_record(p, stack, many_labels, &v, 1, 1, 123));
+  OK(ddc_profile_serialize(p, 0, 1, sink, &b));
+  uint8_t *storage = NULL;
+  view profile = decode(&b, &storage);
+  CHECK(fields(profile, 2) == 1 && fields(sub(profile, 2), 3) == 81);
+  free(storage);
+  free(b.bytes);
+  /* Interleaving oversized (>16 KiB) strings must not strand partial blocks. */
+  OK(ddc_profile_reset(p));
+  OK(ddc_profile_clear_strings(p));
+  char small[32];
+  char big[20000];
+  memset(big, 'z', sizeof(big));
+  OK(ddc_profile_intern_string(p, (ddc_profile_string_view){"seed", 4}, &id));
+  size_t live_before = a.live;
+  for (int i = 0; i < 16; ++i) {
+    snprintf(big, 16, "%08d", i);
+    big[8] = 'z';
+    OK(ddc_profile_intern_string(p, (ddc_profile_string_view){big, sizeof(big)}, &id));
+    snprintf(small, sizeof(small), "small-%d", i);
+    OK(ddc_profile_intern_string(p, ddc_profile_string_view_from_cstr(small), &id));
+  }
+  /* Only the 16 fitted oversized blocks (~320 KB) should be added, not 16 extra
+   * 16 KiB normal blocks from stranding the initial normal block. */
+  CHECK(a.live - live_before < 16 * (sizeof(big) + 128) + 8192);
+  ddc_profile_destroy(p);
+  CHECK(a.live == 0);
+}
 int main(int argc, char **argv) {
   string_views();
+  utf8_and_validation();
   mapping_flags();
   stack_depth_limit();
   shared_stack_payloads();
