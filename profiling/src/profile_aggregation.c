@@ -5,7 +5,6 @@
 #include <string.h>
 
 #include "ddc/profiling.h"
-#include "pb_encode.h"
 #include "rapidhash.h"
 #define ZSTD_STATIC_LINKING_ONLY
 #include "zstd.h"
@@ -983,15 +982,142 @@ ddc_profile_status ddc_profile_record(
   return DDC_PROFILE_OK;
 }
 
-/* Nanopb encoding with single-pass bounded stack buffers; oversized submessages
- * fall back to nanopb's sizing stream using the exact same emit_* functions. */
+/* Inline protobuf wire helpers with compile-time derived worst-case bounds.
+ * Typical submessages encode in one pass into stack buffers; samples exceeding
+ * SAMPLE_FAST_LIMIT columns or labels stream through the same label/field helpers. */
+enum {
+  MAX_VARINT32_BYTES = 5,
+  MAX_VARINT64_BYTES = 10,
+  MAX_TYPE_BODY_BYTES = 2 * (1 + MAX_VARINT32_BYTES),
+  MAX_MAPPING_BODY_BYTES = (1 + MAX_VARINT32_BYTES) + (3 * (1 + MAX_VARINT64_BYTES)) +
+                           (2 * (1 + MAX_VARINT32_BYTES)) + (3 * 2),
+  MAX_FUNCTION_BODY_BYTES = (4 * (1 + MAX_VARINT32_BYTES)) + (1 + MAX_VARINT64_BYTES),
+  MAX_LINE_BODY_BYTES = (1 + MAX_VARINT32_BYTES) + (1 + MAX_VARINT64_BYTES),
+  MAX_LOCATION_BODY_BYTES = (2 * (1 + MAX_VARINT32_BYTES)) + (1 + MAX_VARINT64_BYTES) +
+                            1 + 1 + MAX_LINE_BODY_BYTES,
+  MAX_LABEL_BODY_BYTES =
+      (1 + MAX_VARINT32_BYTES) + (1 + MAX_VARINT64_BYTES) + (1 + MAX_VARINT32_BYTES),
+  MAX_LABEL_WIRE_BYTES = 1 + 1 + MAX_LABEL_BODY_BYTES,
+  MAX_STACK_WIRE_BYTES =
+      1 + MAX_VARINT32_BYTES + (MAX_VARINT32_BYTES * DDC_PROFILE_MAX_STACK_DEPTH),
+  SAMPLE_FAST_LIMIT = 64,
+  SAMPLE_BUF_SIZE = MAX_STACK_WIRE_BYTES +
+                    (SAMPLE_FAST_LIMIT * (1 + MAX_VARINT64_BYTES)) +
+                    ((SAMPLE_FAST_LIMIT + 1) * MAX_LABEL_WIRE_BYTES)
+};
+_Static_assert(MAX_LINE_BODY_BYTES < 128, "Line length must fit in 1-byte varint");
+_Static_assert(MAX_LABEL_BODY_BYTES < 128, "Label length must fit in 1-byte varint");
+
+static inline uint8_t *put_varint64(uint8_t *out, uint64_t v) {
+  while (v >= 0x80u) {
+    *out++ = (uint8_t)((v & 0x7fu) | 0x80u);
+    v >>= 7;
+  }
+  *out++ = (uint8_t)v;
+  return out;
+}
+static inline size_t varint64_size(uint64_t v) {
+  size_t n = 1;
+  while (v >= 0x80u) {
+    v >>= 7;
+    ++n;
+  }
+  return n;
+}
+static inline uint8_t *put_tag(uint8_t *out, uint32_t tag, uint32_t wire_type) {
+  return put_varint64(out, ((uint64_t)tag << 3) | wire_type);
+}
+static inline uint8_t *put_field(uint8_t *out, uint32_t tag, uint64_t v) {
+  out = put_tag(out, tag, 0);
+  return put_varint64(out, v);
+}
+static inline uint8_t *encode_label_wire(
+    uint8_t *out, const stored_label *l, uint64_t empty
+) {
+  uint8_t buf[MAX_LABEL_BODY_BYTES];
+  uint8_t *p = put_field(buf, 1, l->key);
+  if (l->is_numeric) {
+    uint64_t unit = l->num_unit || l->num ? (uint64_t)l->num_unit : empty;
+    p = put_field(p, 3, (uint64_t)l->num);
+    p = put_field(p, 4, unit);
+  } else {
+    p = put_field(p, 2, l->str ? (uint64_t)l->str : empty);
+  }
+  size_t len = (size_t)(p - buf);
+  out = put_tag(out, 3, 2);
+  *out++ = (uint8_t)len;
+  memcpy(out, buf, len);
+  return out + len;
+}
+static inline size_t encode_type_body(
+    uint8_t *buf, ddc_profile *p, const value_type *t
+) {
+  uint8_t *end = put_field(buf, 1, wire(p, t->type));
+  end = put_field(end, 2, wire(p, t->unit));
+  return (size_t)(end - buf);
+}
+static inline size_t encode_mapping_body(uint8_t *buf, const entry *e) {
+  const stored_mapping *m = e->k.data;
+  uint8_t *end = put_field(buf, 1, e->wire);
+  end = put_field(end, 2, m->memory_start);
+  end = put_field(end, 3, m->memory_limit);
+  end = put_field(end, 4, m->file_offset);
+  end = put_field(end, 5, m->filename);
+  end = put_field(end, 6, m->build_id);
+  if (e->mapping_flags & MAPPING_HAS_FUNCTIONS) {
+    end = put_field(end, 7, 1);
+  }
+  if (e->mapping_flags & MAPPING_HAS_FILENAMES) {
+    end = put_field(end, 8, 1);
+  }
+  if (e->mapping_flags & MAPPING_HAS_LINE_NUMBERS) {
+    end = put_field(end, 9, 1);
+  }
+  return (size_t)(end - buf);
+}
+static inline size_t encode_function_body(uint8_t *buf, const entry *e) {
+  const stored_function *f = e->k.data;
+  uint8_t *end = put_field(buf, 1, e->wire);
+  end = put_field(end, 2, f->name);
+  end = put_field(end, 3, f->system_name);
+  end = put_field(end, 4, f->filename);
+  end = put_field(end, 5, (uint64_t)f->start_line);
+  return (size_t)(end - buf);
+}
+static inline size_t encode_location_body(uint8_t *buf, const entry *e) {
+  const stored_location *l = e->k.data;
+  uint8_t *end = put_field(buf, 1, e->wire);
+  end = put_field(end, 2, l->mapping);
+  end = put_field(end, 3, l->address);
+  if (l->function) {
+    uint8_t line[MAX_LINE_BODY_BYTES];
+    uint8_t *lend = put_field(line, 1, l->function);
+    lend = put_field(lend, 2, (uint64_t)l->line);
+    size_t llen = (size_t)(lend - line);
+    end = put_tag(end, 4, 2);
+    *end++ = (uint8_t)llen;
+    memcpy(end, line, llen);
+    end += llen;
+  }
+  return (size_t)(end - buf);
+}
+static inline uint8_t *encode_stack_wire(uint8_t *out, const entry *stack) {
+  if (!stack->k.size) {
+    return out;
+  }
+  out = put_tag(out, 1, 2);
+  out = put_varint64(out, stack->k.size);
+  memcpy(out, stack->k.data, stack->k.size);
+  return out + stack->k.size;
+}
+
 typedef struct {
   ZSTD_CCtx *zstd;
   ddc_profile_sink sink;
   void *context;
   ddc_profile_status status;
   uint8_t *input, *output;
-  size_t used;
+  size_t used, written;
 } compressor;
 static bool compress_chunk(compressor *c, ZSTD_EndDirective mode) {
   ZSTD_inBuffer in = {c->input, c->used, 0};
@@ -1011,8 +1137,11 @@ static bool compress_chunk(compressor *c, ZSTD_EndDirective mode) {
   c->used = 0;
   return true;
 }
-static bool compressed_write(pb_ostream_t *s, const pb_byte_t *bytes, size_t n) {
-  compressor *c = s->state;
+static bool stream_write(compressor *c, const uint8_t *bytes, size_t n) {
+  if (n > SIZE_MAX - c->written) {
+    return false;
+  }
+  c->written += n;
   if (n <= (size_t)STAGING_SIZE - c->used) {
     if (n) {
       memcpy(c->input + c->used, bytes, n);
@@ -1035,115 +1164,136 @@ static bool compressed_write(pb_ostream_t *s, const pb_byte_t *bytes, size_t n) 
   }
   return true;
 }
-static bool field(pb_ostream_t *s, uint32_t tag, uint64_t v) {
-  return pb_encode_tag(s, PB_WT_VARINT, tag) && pb_encode_varint(s, v);
+static bool write_delimited_header(compressor *c, uint32_t tag, size_t len) {
+  uint8_t hdr[1 + MAX_VARINT64_BYTES + MAX_VARINT64_BYTES];
+  uint8_t *end = put_tag(hdr, tag, 2);
+  end = put_varint64(end, len);
+  return stream_write(c, hdr, (size_t)(end - hdr));
 }
-typedef bool (*emit_fn)(pb_ostream_t *, ddc_profile *, const void *);
-static bool message(
-    pb_ostream_t *s, uint32_t tag, emit_fn f, ddc_profile *p, const void *v
+static bool write_delimited(
+    compressor *c, uint32_t tag, const uint8_t *bytes, size_t n
 ) {
-  pb_ostream_t size = PB_OSTREAM_SIZING;
-  if (!f(&size, p, v) || !pb_encode_tag(s, PB_WT_STRING, tag) ||
-      !pb_encode_varint(s, size.bytes_written)) {
-    return false;
-  }
-  if (!s->callback) {
-    return pb_write(s, NULL, size.bytes_written);
-  }
-  return f(s, p, v);
+  return write_delimited_header(c, tag, n) && stream_write(c, bytes, n);
 }
-static bool emit_submessage(
-    pb_ostream_t *s,
-    uint32_t tag,
-    emit_fn f,
+static bool write_varint_field(compressor *c, uint32_t tag, uint64_t v) {
+  uint8_t buf[MAX_VARINT32_BYTES + MAX_VARINT64_BYTES];
+  uint8_t *end = put_field(buf, tag, v);
+  return stream_write(c, buf, (size_t)(end - buf));
+}
+static bool write_type(
+    compressor *c, uint32_t tag, ddc_profile *p, const value_type *t
+) {
+  uint8_t buf[MAX_TYPE_BODY_BYTES];
+  return write_delimited(c, tag, buf, encode_type_body(buf, p, t));
+}
+static bool write_mapping(compressor *c, const entry *e) {
+  uint8_t buf[MAX_MAPPING_BODY_BYTES];
+  return write_delimited(c, 3, buf, encode_mapping_body(buf, e));
+}
+static bool write_function(compressor *c, const entry *e) {
+  uint8_t buf[MAX_FUNCTION_BODY_BYTES];
+  return write_delimited(c, 5, buf, encode_function_body(buf, e));
+}
+static bool write_location(compressor *c, const entry *e) {
+  uint8_t buf[MAX_LOCATION_BODY_BYTES];
+  return write_delimited(c, 4, buf, encode_location_body(buf, e));
+}
+static size_t label_wire_size(const stored_label *l, uint64_t empty) {
+  uint8_t tmp[MAX_LABEL_WIRE_BYTES];
+  return (size_t)(encode_label_wire(tmp, l, empty) - tmp);
+}
+static bool stream_sample(
+    compressor *c,
     ddc_profile *p,
-    const void *v,
-    uint8_t *buf,
-    size_t cap
+    const observation *o,
+    uint32_t ts_wire,
+    uint64_t empty
 ) {
-  pb_ostream_t tmp = pb_ostream_from_buffer(buf, cap);
-  if (f(&tmp, p, v)) {
-    return pb_encode_tag(s, PB_WT_STRING, tag) &&
-           pb_encode_string(s, buf, tmp.bytes_written);
-  }
-  return message(s, tag, f, p, v);
-}
-static bool emit_type(pb_ostream_t *s, ddc_profile *p, const void *v) {
-  const value_type *t = v;
-  return field(s, 1, wire(p, t->type)) && field(s, 2, wire(p, t->unit));
-}
-static bool emit_mapping(pb_ostream_t *s, ddc_profile *p, const void *v) {
-  (void)p;
-  const entry *e = v;
-  const stored_mapping *m = e->k.data;
-  return field(s, 1, e->wire) && field(s, 2, m->memory_start) &&
-         field(s, 3, m->memory_limit) && field(s, 4, m->file_offset) &&
-         field(s, 5, m->filename) && field(s, 6, m->build_id) &&
-         (!(e->mapping_flags & MAPPING_HAS_FUNCTIONS) || field(s, 7, 1)) &&
-         (!(e->mapping_flags & MAPPING_HAS_FILENAMES) || field(s, 8, 1)) &&
-         (!(e->mapping_flags & MAPPING_HAS_LINE_NUMBERS) || field(s, 9, 1));
-}
-static bool emit_function(pb_ostream_t *s, ddc_profile *p, const void *v) {
-  (void)p;
-  const entry *e = v;
-  const stored_function *f = e->k.data;
-  return field(s, 1, e->wire) && field(s, 2, f->name) && field(s, 3, f->system_name) &&
-         field(s, 4, f->filename) && field(s, 5, (uint64_t)f->start_line);
-}
-static bool emit_line(pb_ostream_t *s, ddc_profile *p, const void *v) {
-  (void)p;
-  const stored_location *l = v;
-  return field(s, 1, l->function) && field(s, 2, (uint64_t)l->line);
-}
-static bool emit_location(pb_ostream_t *s, ddc_profile *p, const void *v) {
-  const entry *e = v;
-  const stored_location *l = e->k.data;
-  uint8_t lbuf[32];
-  return field(s, 1, e->wire) && field(s, 2, l->mapping) && field(s, 3, l->address) &&
-         (!l->function || emit_submessage(s, 4, emit_line, p, l, lbuf, sizeof(lbuf)));
-}
-static bool emit_label(pb_ostream_t *s, ddc_profile *p, const void *v) {
-  const stored_label *l = v;
-  /* Google's pprof reader classifies labels by values, not tag presence. */
-  uint64_t empty = (uint64_t)p->string_count + 1;
-  uint64_t unit = l->num_unit || l->num ? (uint64_t)l->num_unit : empty;
-  return field(s, 1, l->key) &&
-         (l->is_numeric ? (field(s, 3, (uint64_t)l->num) && field(s, 4, unit))
-                        : field(s, 2, l->str ? (uint64_t)l->str : empty));
-}
-static bool emit_stack(pb_ostream_t *s, const entry *stack) {
-  return !stack->k.size ||
-         (pb_encode_tag(s, PB_WT_STRING, 1) && pb_encode_varint(s, stack->k.size) &&
-          pb_write(s, stack->k.data, stack->k.size));
-}
-static bool emit_sample(pb_ostream_t *s, ddc_profile *p, const void *v) {
-  const observation *o = v;
   const entry *stack = &p->entries[o->stack_idx];
   const entry *labels = &p->entries[o->labels_idx];
   const int64_t *values = (const int64_t *)(o + 1);
-  if (!emit_stack(s, stack)) {
+  const stored_label *ls = labels->k.data;
+  size_t label_count = labels->k.size / sizeof(stored_label);
+  size_t total = 0;
+  if (stack->k.size) {
+    total += 1 + varint64_size(stack->k.size) + stack->k.size;
+  }
+  for (size_t i = 0; i < p->type_count; i++) {
+    size_t add = 1 + varint64_size((uint64_t)values[i]);
+    if (add > SIZE_MAX - total) {
+      return false;
+    }
+    total += add;
+  }
+  for (size_t i = 0; i < label_count; i++) {
+    size_t add = label_wire_size(&ls[i], empty);
+    if (add > SIZE_MAX - total) {
+      return false;
+    }
+    total += add;
+  }
+  stored_label ts = {ts_wire, 0, 0, 1, o->timestamp};
+  if (o->has_timestamp) {
+    size_t add = label_wire_size(&ts, empty);
+    if (add > SIZE_MAX - total) {
+      return false;
+    }
+    total += add;
+  }
+  if (!write_delimited_header(c, 2, total)) {
+    return false;
+  }
+  if (stack->k.size && !write_delimited(c, 1, stack->k.data, stack->k.size)) {
     return false;
   }
   for (size_t i = 0; i < p->type_count; i++) {
-    if (!field(s, 2, (uint64_t)values[i])) {
+    if (!write_varint_field(c, 2, (uint64_t)values[i])) {
       return false;
     }
   }
-  const stored_label *ls = labels->k.data;
-  size_t label_count = labels->k.size / sizeof(stored_label);
-  uint8_t lbuf[32];
+  uint8_t lbuf[MAX_LABEL_WIRE_BYTES];
   for (size_t i = 0; i < label_count; i++) {
-    if (!emit_submessage(s, 3, emit_label, p, &ls[i], lbuf, sizeof(lbuf))) {
+    uint8_t *end = encode_label_wire(lbuf, &ls[i], empty);
+    if (!stream_write(c, lbuf, (size_t)(end - lbuf))) {
       return false;
     }
   }
   if (o->has_timestamp) {
-    stored_label ts = {wire(p, p->timestamp_key), 0, 0, 1, o->timestamp};
-    if (!emit_submessage(s, 3, emit_label, p, &ts, lbuf, sizeof(lbuf))) {
+    uint8_t *end = encode_label_wire(lbuf, &ts, empty);
+    if (!stream_write(c, lbuf, (size_t)(end - lbuf))) {
       return false;
     }
   }
   return true;
+}
+static bool write_sample(
+    compressor *c,
+    ddc_profile *p,
+    const observation *o,
+    uint32_t ts_wire,
+    uint64_t empty
+) {
+  const entry *stack = &p->entries[o->stack_idx];
+  const entry *labels = &p->entries[o->labels_idx];
+  size_t label_count = labels->k.size / sizeof(stored_label);
+  if (p->type_count <= SAMPLE_FAST_LIMIT && label_count <= SAMPLE_FAST_LIMIT) {
+    uint8_t buf[SAMPLE_BUF_SIZE];
+    uint8_t *end = encode_stack_wire(buf, stack);
+    const int64_t *values = (const int64_t *)(o + 1);
+    for (size_t i = 0; i < p->type_count; i++) {
+      end = put_field(end, 2, (uint64_t)values[i]);
+    }
+    const stored_label *ls = labels->k.data;
+    for (size_t i = 0; i < label_count; i++) {
+      end = encode_label_wire(end, &ls[i], empty);
+    }
+    if (o->has_timestamp) {
+      stored_label ts = {ts_wire, 0, 0, 1, o->timestamp};
+      end = encode_label_wire(end, &ts, empty);
+    }
+    return write_delimited(c, 2, buf, (size_t)(end - buf));
+  }
+  return stream_sample(c, p, o, ts_wire, empty);
 }
 
 /* Keep the extracted wire-field order intact. */
@@ -1190,46 +1340,44 @@ ddc_profile_status ddc_profile_serialize(
       ZSTD_isError(ZSTD_CCtx_setParameter(c.zstd, ZSTD_c_windowLog, 17))) {
     return DDC_PROFILE_COMPRESSION;
   }
-  pb_ostream_t s = {compressed_write, &c, SIZE_MAX, 0, NULL};
-  uint8_t buf[4096];
   bool ok = true;
   for (size_t i = 0; i < p->type_count && ok; i++) {
-    ok = emit_submessage(&s, 1, emit_type, p, &p->types[i], buf, sizeof(buf));
+    ok = write_type(&c, 1, p, &p->types[i]);
   }
   for (size_t i = 0; i < p->entry_count && ok; i++) {
     const entry *e = &p->entries[i];
     switch (e->k.kind) {
       case MAPPING:
-        ok = emit_submessage(&s, 3, emit_mapping, p, e, buf, sizeof(buf));
+        ok = write_mapping(&c, e);
         break;
       case FUNCTION:
-        ok = emit_submessage(&s, 5, emit_function, p, e, buf, sizeof(buf));
+        ok = write_function(&c, e);
         break;
       case LOCATION:
-        ok = emit_submessage(&s, 4, emit_location, p, e, buf, sizeof(buf));
+        ok = write_location(&c, e);
         break;
       default:
         break;
     }
   }
   /* The string table starts with the mandatory empty string at index zero. */
-  ok = ok && pb_encode_tag(&s, PB_WT_STRING, 6) &&
-       pb_encode_string(&s, (const pb_byte_t *)"", 0);
+  ok = ok && write_delimited(&c, 6, (const uint8_t *)"", 0);
   for (size_t i = 0; i < p->entry_count && ok; i++) {
     const entry *e = &p->entries[i];
     if (e->k.kind == STRING) {
-      ok = pb_encode_tag(&s, PB_WT_STRING, 6) &&
-           pb_encode_string(&s, e->k.data, e->k.size);
+      ok = write_delimited(&c, 6, e->k.data, e->k.size);
     }
   }
   if (p->needs_empty_label) {
-    ok = ok && pb_encode_tag(&s, PB_WT_STRING, 6) &&
-         pb_encode_string(&s, (const pb_byte_t *)"", 0);
+    ok = ok && write_delimited(&c, 6, (const uint8_t *)"", 0);
   }
-  ok = ok && field(&s, 9, (uint64_t)start) && field(&s, 10, (uint64_t)(end - start));
+  ok = ok && write_varint_field(&c, 9, (uint64_t)start) &&
+       write_varint_field(&c, 10, (uint64_t)(end - start));
+  uint32_t ts_wire = p->has_timestamps ? wire(p, p->timestamp_key) : 0;
+  uint32_t empty = (uint32_t)(p->string_count + 1);
   for (size_t i = 0; i < p->count && ok; i++) {
-    ok = emit_submessage(
-        &s, 2, emit_sample, p, p->observations + (i * p->stride), buf, sizeof(buf)
+    ok = write_sample(
+        &c, p, (const observation *)(p->observations + (i * p->stride)), ts_wire, empty
     );
   }
   if (ok) {

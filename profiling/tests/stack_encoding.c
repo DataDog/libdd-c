@@ -2,6 +2,7 @@
 #include <stdio.h>
 
 #include "../src/profile_aggregation.c"
+#include "pb_encode.h"
 #define CHECK(x)                                              \
   do {                                                        \
     if (!(x)) {                                               \
@@ -10,6 +11,20 @@
     }                                                         \
   } while (0)
 
+static bool ref_field(pb_ostream_t *s, uint32_t tag, uint64_t v) {
+  return pb_encode_tag(s, PB_WT_VARINT, tag) && pb_encode_varint(s, v);
+}
+static bool ref_label(pb_ostream_t *s, const stored_label *l, uint64_t empty) {
+  uint8_t body[64];
+  pb_ostream_t sub = pb_ostream_from_buffer(body, sizeof(body));
+  uint64_t unit = l->num_unit || l->num ? (uint64_t)l->num_unit : empty;
+  bool ok = ref_field(&sub, 1, l->key) &&
+            (l->is_numeric
+                 ? (ref_field(&sub, 3, (uint64_t)l->num) && ref_field(&sub, 4, unit))
+                 : ref_field(&sub, 2, l->str ? (uint64_t)l->str : empty));
+  return ok && pb_encode_tag(s, PB_WT_STRING, 3) &&
+         pb_encode_string(s, body, sub.bytes_written);
+}
 static void check_payload(ddc_profile *p, const uint32_t *ids, size_t count) {
   uint8_t packed[128], *end = packed;
   for (size_t i = 0; i < count; i++) end = pack_frame(end, ids[i]);
@@ -20,16 +35,151 @@ static void check_payload(ddc_profile *p, const uint32_t *ids, size_t count) {
   entry *stack = lookup(p, id, STACK);
   CHECK(stack->k.size == size && !memcmp(stack->k.data, packed, size));
   uint8_t actual[128], expected[128];
-  pb_ostream_t output = pb_ostream_from_buffer(actual, sizeof(actual));
-  CHECK(emit_stack(&output, stack));
+  size_t actual_len = (size_t)(encode_stack_wire(actual, stack) - actual);
   pb_ostream_t reference = pb_ostream_from_buffer(expected, sizeof(expected));
   if (count) {
     CHECK(pb_encode_tag(&reference, PB_WT_STRING, 1));
     CHECK(pb_encode_varint(&reference, size));
     for (size_t i = 0; i < count; i++) CHECK(pb_encode_varint(&reference, ids[i]));
   }
-  CHECK(output.bytes_written == reference.bytes_written);
-  CHECK(!memcmp(actual, expected, output.bytes_written));
+  CHECK(actual_len == reference.bytes_written);
+  CHECK(!memcmp(actual, expected, actual_len));
+}
+static void differential_metadata_and_labels(void) {
+  /* Differential byte-for-byte checks against nanopb at worst-case widths. */
+  for (uint32_t flags = 0; flags < 8; ++flags) {
+    stored_mapping sm = {
+        UINT64_MAX - 1, UINT64_MAX, UINT64_MAX - 2, UINT32_MAX - 1, UINT32_MAX - 2
+    };
+    entry e = {{&sm, sizeof(sm), MAPPING}, UINT32_MAX - 1, flags};
+    uint8_t actual[MAX_MAPPING_BODY_BYTES], expected[128];
+    size_t alen = encode_mapping_body(actual, &e);
+    CHECK(alen <= sizeof(actual));
+    pb_ostream_t ref = pb_ostream_from_buffer(expected, sizeof(expected));
+    CHECK(ref_field(&ref, 1, e.wire));
+    CHECK(ref_field(&ref, 2, sm.memory_start));
+    CHECK(ref_field(&ref, 3, sm.memory_limit));
+    CHECK(ref_field(&ref, 4, sm.file_offset));
+    CHECK(ref_field(&ref, 5, sm.filename));
+    CHECK(ref_field(&ref, 6, sm.build_id));
+    if (flags & MAPPING_HAS_FUNCTIONS) CHECK(ref_field(&ref, 7, 1));
+    if (flags & MAPPING_HAS_FILENAMES) CHECK(ref_field(&ref, 8, 1));
+    if (flags & MAPPING_HAS_LINE_NUMBERS) CHECK(ref_field(&ref, 9, 1));
+    CHECK(alen == ref.bytes_written && !memcmp(actual, expected, alen));
+  }
+  {
+    stored_function sf = {UINT32_MAX - 1, UINT32_MAX - 2, UINT32_MAX - 3, 0, INT64_MIN};
+    entry e = {{&sf, sizeof(sf), FUNCTION}, UINT32_MAX - 1, 0};
+    uint8_t actual[MAX_FUNCTION_BODY_BYTES], expected[128];
+    size_t alen = encode_function_body(actual, &e);
+    CHECK(alen <= sizeof(actual));
+    pb_ostream_t ref = pb_ostream_from_buffer(expected, sizeof(expected));
+    CHECK(
+        ref_field(&ref, 1, e.wire) && ref_field(&ref, 2, sf.name) &&
+        ref_field(&ref, 3, sf.system_name) && ref_field(&ref, 4, sf.filename) &&
+        ref_field(&ref, 5, (uint64_t)sf.start_line)
+    );
+    CHECK(alen == ref.bytes_written && !memcmp(actual, expected, alen));
+  }
+  for (int with_fn = 0; with_fn < 2; ++with_fn) {
+    stored_location sl = {
+        UINT32_MAX - 1, with_fn ? UINT32_MAX - 2 : 0, UINT64_MAX, INT64_MIN
+    };
+    entry e = {{&sl, sizeof(sl), LOCATION}, UINT32_MAX - 1, 0};
+    uint8_t actual[MAX_LOCATION_BODY_BYTES], expected[128];
+    size_t alen = encode_location_body(actual, &e);
+    CHECK(alen <= sizeof(actual));
+    pb_ostream_t ref = pb_ostream_from_buffer(expected, sizeof(expected));
+    CHECK(
+        ref_field(&ref, 1, e.wire) && ref_field(&ref, 2, sl.mapping) &&
+        ref_field(&ref, 3, sl.address)
+    );
+    if (sl.function) {
+      uint8_t line[64];
+      pb_ostream_t lref = pb_ostream_from_buffer(line, sizeof(line));
+      CHECK(ref_field(&lref, 1, sl.function) && ref_field(&lref, 2, (uint64_t)sl.line));
+      CHECK(
+          pb_encode_tag(&ref, PB_WT_STRING, 4) &&
+          pb_encode_string(&ref, line, lref.bytes_written)
+      );
+    }
+    CHECK(alen == ref.bytes_written && !memcmp(actual, expected, alen));
+  }
+  const uint64_t empty = UINT32_MAX;
+  stored_label labels[] = {
+      {UINT32_MAX - 1, 0, 0, 0, 0},
+      {UINT32_MAX - 1, UINT32_MAX - 2, 0, 0, 0},
+      {UINT32_MAX - 1, 0, 0, 1, 0},
+      {UINT32_MAX - 1, 0, UINT32_MAX - 2, 1, 0},
+      {UINT32_MAX - 1, 0, UINT32_MAX - 2, 1, INT64_MIN},
+      {UINT32_MAX - 1, 0, 0, 1, INT64_MAX}
+  };
+  for (size_t i = 0; i < sizeof(labels) / sizeof(*labels); ++i) {
+    uint8_t actual[MAX_LABEL_WIRE_BYTES], expected[64];
+    size_t alen = (size_t)(encode_label_wire(actual, &labels[i], empty) - actual);
+    CHECK(alen <= sizeof(actual));
+    pb_ostream_t ref = pb_ostream_from_buffer(expected, sizeof(expected));
+    CHECK(ref_label(&ref, &labels[i], empty));
+    CHECK(alen == ref.bytes_written && !memcmp(actual, expected, alen));
+  }
+}
+static void check_sample_diff(size_t num_values, size_t num_labels, size_t num_frames) {
+  ddc_profile_value_type types[80];
+  for (size_t i = 0; i < num_values; ++i) {
+    types[i] = (ddc_profile_value_type){{"cpu", 3}, {"ns", 2}};
+  }
+  ddc_profile *p = NULL;
+  CHECK(ddc_profile_create(types, num_values, 1, NULL, &p) == DDC_PROFILE_OK);
+  uint8_t packed[MAX_VARINT32_BYTES * DDC_PROFILE_MAX_STACK_DEPTH];
+  uint8_t *pend = packed;
+  for (size_t i = 0; i < num_frames; ++i) pend = pack_frame(pend, UINT32_MAX - 1);
+  ddc_profile_id stack_id = 0, labels_id = 0;
+  CHECK(intern(p, STACK, packed, (size_t)(pend - packed), &stack_id) == DDC_PROFILE_OK);
+  stored_label ls[80];
+  for (size_t i = 0; i < num_labels; ++i) {
+    ls[i] = (stored_label){UINT32_MAX - 1, 0, UINT32_MAX - 2, 1, INT64_MIN};
+  }
+  CHECK(
+      intern(p, LABELS, ls, num_labels * sizeof(stored_label), &labels_id) ==
+      DDC_PROFILE_OK
+  );
+  int64_t values[80];
+  for (size_t i = 0; i < num_values; ++i) values[i] = INT64_MIN;
+  CHECK(
+      ddc_profile_record(p, stack_id, labels_id, values, num_values, 1, INT64_MIN) ==
+      DDC_PROFILE_OK
+  );
+  const observation *o = (const observation *)p->observations;
+  uint8_t staging[STAGING_SIZE];
+  compressor c = {0};
+  c.input = staging;
+  const uint32_t ts_wire = UINT32_MAX - 1;
+  const uint64_t empty = UINT32_MAX;
+  CHECK(write_sample(&c, p, o, ts_wire, empty));
+  /* Build independent nanopb reference for the exact same observation. */
+  uint8_t ref_body[8192], ref_msg[8224];
+  pb_ostream_t body = pb_ostream_from_buffer(ref_body, sizeof(ref_body));
+  if (num_frames) {
+    CHECK(
+        pb_encode_tag(&body, PB_WT_STRING, 1) &&
+        pb_encode_string(&body, packed, (size_t)(pend - packed))
+    );
+  }
+  for (size_t i = 0; i < num_values; ++i)
+    CHECK(ref_field(&body, 2, (uint64_t)values[i]));
+  for (size_t i = 0; i < num_labels; ++i) CHECK(ref_label(&body, &ls[i], empty));
+  stored_label ts = {ts_wire, 0, 0, 1, INT64_MIN};
+  CHECK(ref_label(&body, &ts, empty));
+  pb_ostream_t msg = pb_ostream_from_buffer(ref_msg, sizeof(ref_msg));
+  CHECK(
+      pb_encode_tag(&msg, PB_WT_STRING, 2) &&
+      pb_encode_string(&msg, ref_body, body.bytes_written)
+  );
+  if (num_values <= SAMPLE_FAST_LIMIT && num_labels <= SAMPLE_FAST_LIMIT) {
+    CHECK(body.bytes_written <= SAMPLE_BUF_SIZE);
+  }
+  CHECK(c.used == msg.bytes_written && !memcmp(staging, ref_msg, c.used));
+  ddc_profile_destroy(p);
 }
 static ddc_profile_status discard(void *context, const uint8_t *bytes, size_t size) {
   (void)bytes;
@@ -67,6 +217,12 @@ static void configuration_growth(void) {
   ddc_profile_destroy(p);
 }
 int main(void) {
+  differential_metadata_and_labels();
+  /* Exact worst-case fast-path Sample (256 max frames, 64 INT64_MIN values, 64 labels +
+   * ts). */
+  check_sample_diff(64, 64, DDC_PROFILE_MAX_STACK_DEPTH);
+  /* Oversized streaming Sample (>64 values and >64 labels). */
+  check_sample_diff(70, 80, DDC_PROFILE_MAX_STACK_DEPTH);
   configuration_growth();
   ddc_profile *p = NULL;
   ddc_profile_value_type type = {{"cpu", 3}, {"ns", 2}};
@@ -88,6 +244,6 @@ int main(void) {
   uint32_t wide[] = {UINT32_MAX - 1, 268435456};
   check_payload(p, wide, 2);
   ddc_profile_destroy(p);
-  puts("stack encoding: widths, packed keys and emission passed");
+  puts("stack and wire encoding: widths, bounds and nanopb differential checks passed");
   return 0;
 }
