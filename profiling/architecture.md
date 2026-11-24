@@ -63,11 +63,10 @@ string bytes remain cached. Generation exhaustion returns an error instead of
 wrapping and accepting stale IDs. IDs are not globally unique: callers must never
 mix instances, since IDs from different instances can numerically alias.
 
-Stack interning validates location IDs and converts them to 32-bit wire IDs for
-the current generation. This reduces key storage compared with keeping 64-bit
-public IDs. Packed protobuf bytes are cached only when they fit within that
-saving. Otherwise serialization encodes the compact key directly. Both paths
-produce the same wire representation.
+Stack interning validates location IDs and packs their 32-bit wire IDs as
+protobuf varints. Those bytes serve both as the exact interning key and as the
+serialized stack payload. There is no separate fixed-width copy or optional
+encoding cache.
 
 Mapping entries accumulate flags for function names, filenames and line numbers
 from successfully interned locations. These describe information present, not
@@ -75,8 +74,9 @@ completeness across all locations. Google's local symbolizer skips mappings with
 any of these flags unless forced, preserving supplied symbols but also leaving
 missing symbols in partially symbolized mappings unresolved.
 
-Caching moves repeated encoding work into stack interning. It can help reused
-stacks while adding work for stacks that are never serialized. It is not a
+Every stack interning call packs the input, even when the stack is already
+interned. This avoids keeping two copies and encoding the stack for each
+observation during output, but adds work on repeated interning calls. It is not a
 universal ingestion-speed improvement.
 
 The 256-frame limit bounds the local validation buffer. Longer stacks are rejected
