@@ -76,23 +76,29 @@ void ddc_profile_destroy(ddc_profile *profile);
 /* IDs belong to one instance and one reset generation. Zero denotes absent/empty
  * metadata, but is not a valid stack, label-set or label key. Never mix IDs
  * across instances. Strings must be valid UTF-8. */
-ddc_profile_status
-ddc_profile_intern_string(ddc_profile *, ddc_profile_string_view, ddc_profile_id *);
-ddc_profile_status
-ddc_profile_intern_mapping(ddc_profile *, const ddc_profile_mapping *, ddc_profile_id *);
-ddc_profile_status
-ddc_profile_intern_function(ddc_profile *, const ddc_profile_function *, ddc_profile_id *);
-ddc_profile_status
-ddc_profile_intern_location(ddc_profile *, const ddc_profile_location *, ddc_profile_id *);
+ddc_profile_status ddc_profile_intern_string(
+    ddc_profile *, ddc_profile_string_view, ddc_profile_id *
+);
+ddc_profile_status ddc_profile_intern_mapping(
+    ddc_profile *, const ddc_profile_mapping *, ddc_profile_id *
+);
+ddc_profile_status ddc_profile_intern_function(
+    ddc_profile *, const ddc_profile_function *, ddc_profile_id *
+);
+ddc_profile_status ddc_profile_intern_location(
+    ddc_profile *, const ddc_profile_location *, ddc_profile_id *
+);
 /* Stacks are leaf-first. Depths above DDC_PROFILE_MAX_STACK_DEPTH return
  * DDC_PROFILE_LIMIT without truncation or modifying the output ID.
  * A location supports at most one function/line. */
-ddc_profile_status
-ddc_profile_intern_stack(ddc_profile *, const ddc_profile_id *, size_t, ddc_profile_id *);
+ddc_profile_status ddc_profile_intern_stack(
+    ddc_profile *, const ddc_profile_id *, size_t, ddc_profile_id *
+);
 /* Label order is significant for interning/untimestamped aggregation.
  * Every label requires a nonzero string ID as its key. */
-ddc_profile_status
-ddc_profile_intern_labels(ddc_profile *, const ddc_profile_label *, size_t, ddc_profile_id *);
+ddc_profile_status ddc_profile_intern_labels(
+    ddc_profile *, const ddc_profile_label *, size_t, ddc_profile_id *
+);
 /* has_timestamp == 0 sums matching stack/labels with saturating int64 arithmetic.
  * Present timestamps (including zero) always retain distinct observations, even when
  * identical. record is atomic on failure. No compression or per-observation allocation

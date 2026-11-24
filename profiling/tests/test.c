@@ -235,8 +235,8 @@ static void semantics(const char *output) {
   allocation a = {0};
   ddc_profile_allocator allocator = {&a, test_alloc, test_free};
   ddc_profile_value_type types[] = {
-      {{"cpu-time", sizeof("cpu-time") - 1}, {"nanoseconds", sizeof("nanoseconds") - 1}
-      },
+      {{"cpu-time", sizeof("cpu-time") - 1},
+       {"nanoseconds", sizeof("nanoseconds") - 1}},
       {{"wall-time", sizeof("wall-time") - 1},
        {"nanoseconds", sizeof("nanoseconds") - 1}}
   };
@@ -1064,7 +1064,8 @@ static void growth_failures(void) {
     a.fail = 0;
     ddc_profile_function f = {stable, stable, stable, 0};
     ddc_profile_id function;
-    OK(ddc_profile_intern_function(p, &f, &function)
+    OK(
+        ddc_profile_intern_function(p, &f, &function)
     ); /* old IDs survived every failure */
     buffer b = {0};
     OK(ddc_profile_serialize(p, 0, 1, sink, &b));
@@ -1080,7 +1081,8 @@ static void growth_failures(void) {
 #endif
 static void sized_definitions(void) {
   char name[] = "wait\0time", unit[] = "nano\0seconds";
-  ddc_profile_value_type types[] = {{{name, sizeof(name) - 1}, {unit, sizeof(unit) - 1}}
+  ddc_profile_value_type types[] = {
+      {{name, sizeof(name) - 1}, {unit, sizeof(unit) - 1}}
   };
   ddc_profile *p = NULL;
   OK(ddc_profile_create(types, 1, NULL, 10000000, NULL, &p));

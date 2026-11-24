@@ -671,12 +671,11 @@ ddc_profile_status ddc_profile_intern_labels(
       return DDC_PROFILE_NOMEM;
     }
     for (size_t i = 0; i < n; i++) {
-      v[i] = (stored_label
-      ){wire(p, labels[i].key),
-        wire(p, labels[i].str),
-        wire(p, labels[i].num_unit),
-        labels[i].is_numeric,
-        labels[i].num};
+      v[i] = (stored_label){wire(p, labels[i].key),
+                            wire(p, labels[i].str),
+                            wire(p, labels[i].num_unit),
+                            labels[i].is_numeric,
+                            labels[i].num};
     }
   }
   ddc_profile_status s = intern(p, LABELS, v, bytes, out);
