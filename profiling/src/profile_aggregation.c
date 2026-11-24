@@ -146,7 +146,7 @@ struct ddc_profile {
   size_t arena_used;
   string_map strings;
   arena *string_blocks, *string_cursor;
-  bool successful_output_pending, needs_empty_label, has_timestamps;
+  bool successful_output_pending, needs_empty_label, has_timestamps, custom_period_type;
   demand recent[3];
   unsigned recent_slot;
   /* Holds Zstd static CCtx followed by 2 * STAGING_SIZE I/O staging buffers. */
@@ -162,6 +162,7 @@ struct ddc_profile {
   size_t config_size;
   value_type *types;
   size_t types_size;
+  value_type period_type;
   int64_t period;
   ddc_profile_id timestamp_key;
 };
@@ -627,11 +628,10 @@ ddc_profile_status ddc_profile_intern_stack(
 static bool convert_label(
     ddc_profile *p, const ddc_profile_label *l, stored_label *out, bool *needs_empty
 ) {
-  uint32_t lkey = 0;
+  entry *key_entry = lookup(p, l->key, STRING);
   uint32_t lstr = 0;
   uint32_t lunit = 0;
-  if (!resolve_wire(p, l->key, STRING, &lkey) ||
-      !resolve_wire(p, l->str, STRING, &lstr) ||
+  if (!key_entry || !resolve_wire(p, l->str, STRING, &lstr) ||
       !resolve_wire(p, l->num_unit, STRING, &lunit) || l->is_numeric > 1 ||
       (l->is_numeric ? lstr != 0 : (l->num != 0 || lunit != 0))) {
     return false;
@@ -640,7 +640,7 @@ static bool convert_label(
     *needs_empty = true;
   }
   if (out) {
-    *out = (stored_label){lkey, lstr, lunit, l->is_numeric, l->num};
+    *out = (stored_label){key_entry->wire, lstr, lunit, l->is_numeric, l->num};
   }
   return true;
 }
@@ -762,6 +762,8 @@ ddc_profile_status ddc_profile_reset(ddc_profile *p) {
   p->arena_used = p->entry_count = p->count = 0;
   p->string_count = p->mapping_count = p->function_count = p->location_count = 0;
   p->timestamp_key = 0;
+  p->period_type.type = 0;
+  p->period_type.unit = 0;
   p->successful_output_pending = false;
   p->needs_empty_label = false;
   p->has_timestamps = false;
@@ -807,9 +809,36 @@ static ddc_profile_status prepare_workspace(ddc_profile *p) {
   p->workspace_size = total;
   return DDC_PROFILE_OK;
 }
+static ddc_profile_status check_value_type(ddc_profile_value_type type, size_t *bytes) {
+  size_t t = type.type.len;
+  size_t u = type.unit.len;
+  if (u > SIZE_MAX - 2 || t > SIZE_MAX - u - 2 || *bytes > SIZE_MAX - t - u - 2) {
+    return DDC_PROFILE_LIMIT;
+  }
+  if (!utf8_ok(type.type) || !utf8_ok(type.unit)) {
+    return DDC_PROFILE_INVALID;
+  }
+  *bytes += t + u + 2;
+  return DDC_PROFILE_OK;
+}
+static char *copy_value_type(char *dst, ddc_profile_value_type src, value_type *out) {
+  *out = (value_type){0, 0, src.type.len, src.unit.len};
+  if (src.type.len) {
+    memcpy(dst, src.type.ptr, src.type.len);
+  }
+  dst += src.type.len;
+  *dst++ = 0;
+  if (src.unit.len) {
+    memcpy(dst, src.unit.ptr, src.unit.len);
+  }
+  dst += src.unit.len;
+  *dst++ = 0;
+  return dst;
+}
 ddc_profile_status ddc_profile_create(
     const ddc_profile_value_type *types,
     size_t n,
+    const ddc_profile_value_type *period_type,
     int64_t period,
     const ddc_profile_allocator *a,
     ddc_profile **out
@@ -825,16 +854,16 @@ ddc_profile_status ddc_profile_create(
   }
   size_t bytes = 0;
   for (size_t i = 0; i < n; i++) {
-    ddc_profile_value_type type = types[i];
-    size_t t = type.type.len;
-    size_t u = type.unit.len;
-    if (u > SIZE_MAX - 2 || t > SIZE_MAX - u - 2 || bytes > SIZE_MAX - t - u - 2) {
-      return DDC_PROFILE_LIMIT;
+    ddc_profile_status st = check_value_type(types[i], &bytes);
+    if (st != DDC_PROFILE_OK) {
+      return st;
     }
-    if (!utf8_ok(type.type) || !utf8_ok(type.unit)) {
-      return DDC_PROFILE_INVALID;
+  }
+  if (period_type) {
+    ddc_profile_status st = check_value_type(*period_type, &bytes);
+    if (st != DDC_PROFILE_OK) {
+      return st;
     }
-    bytes += t + u + 2;
   }
   ddc_profile_allocator alloc =
       a ? *a : (ddc_profile_allocator){NULL, default_alloc, default_free};
@@ -851,6 +880,7 @@ ddc_profile_status ddc_profile_create(
   p->stride = sizeof(observation) + n * sizeof(int64_t);
   p->type_count = n;
   p->period = period;
+  p->custom_period_type = period_type != NULL;
   p->config_size = bytes;
   p->types_size = n * sizeof(value_type);
   p->config = allocate(p, bytes);
@@ -861,18 +891,10 @@ ddc_profile_status ddc_profile_create(
   }
   char *s = p->config;
   for (size_t i = 0; i < n; i++) {
-    ddc_profile_value_type type = types[i];
-    p->types[i] = (value_type){0, 0, type.type.len, type.unit.len};
-    if (type.type.len) {
-      memcpy(s, type.type.ptr, type.type.len);
-    }
-    s += type.type.len;
-    *s++ = 0;
-    if (type.unit.len) {
-      memcpy(s, type.unit.ptr, type.unit.len);
-    }
-    s += type.unit.len;
-    *s++ = 0;
+    s = copy_value_type(s, types[i], &p->types[i]);
+  }
+  if (period_type) {
+    (void)copy_value_type(s, *period_type, &p->period_type);
   }
   /* Normal floors are paid at creation, not on the first sampled record. */
   arena *owner;
@@ -1268,6 +1290,25 @@ ddc_profile_status ddc_profile_serialize(
     }
     config += p->types[i].unit_len + 1;
   }
+  if (p->custom_period_type) {
+    ddc_profile_status st = ddc_profile_intern_string(
+        p,
+        (ddc_profile_string_view){config, p->period_type.type_len},
+        &p->period_type.type
+    );
+    if (st != DDC_PROFILE_OK) {
+      return st;
+    }
+    config += p->period_type.type_len + 1;
+    st = ddc_profile_intern_string(
+        p,
+        (ddc_profile_string_view){config, p->period_type.unit_len},
+        &p->period_type.unit
+    );
+    if (st != DDC_PROFILE_OK) {
+      return st;
+    }
+  }
   if (p->has_timestamps) {
     ddc_profile_status st = ddc_profile_intern_string(
         p, (ddc_profile_string_view){"end_timestamp_ns", 16}, &p->timestamp_key
@@ -1320,7 +1361,7 @@ ddc_profile_status ddc_profile_serialize(
   }
   ok = ok && write_varint_field(&c, 9, (uint64_t)start) &&
        write_varint_field(&c, 10, (uint64_t)(end - start)) &&
-       write_type(&c, 11, p, &p->types[0]) &&
+       write_type(&c, 11, p, p->custom_period_type ? &p->period_type : &p->types[0]) &&
        write_varint_field(&c, 12, (uint64_t)p->period);
   uint32_t ts_wire = p->has_timestamps ? wire(p, p->timestamp_key) : 0;
   uint64_t empty = (uint64_t)p->string_count + 1;

@@ -41,10 +41,11 @@ component-specific copies.
 ## Separate metadata work from sample recording
 
 Strings, mappings, functions, locations, stacks and ordered label sets are
-interned before recording. Observations reference IDs rather than copying that
-metadata on every call. With sufficient capacity and preinterned IDs, recording
-requires neither allocation nor compression. Interning and storage growth remain
-allocation points; interning more than eight labels also needs scratch storage.
+interned before recording. Observations reference internal indices rather than
+copying metadata on every call. With sufficient capacity and preinterned IDs,
+recording requires neither allocation nor compression. Interning and storage
+growth remain allocation points; interning more than 16 labels also needs
+scratch storage. Strings are validated as UTF-8 on cache misses.
 
 Untimestamped samples aggregate by stack and ordered label-set IDs. Value columns
 follow the configured sample-type order and use saturating signed 64-bit
@@ -63,7 +64,7 @@ string bytes remain cached. Generation exhaustion returns an error instead of
 wrapping and accepting stale IDs. IDs are not globally unique: callers must never
 mix instances, since IDs from different instances can numerically alias.
 
-Stack interning validates location IDs and packs their 32-bit wire IDs as
+Stack interning validates location IDs and packs their dense 32-bit wire IDs as
 protobuf varints. Those bytes serve both as the exact interning key and as the
 serialized stack payload. There is no separate fixed-width copy or optional
 encoding cache.
@@ -78,7 +79,6 @@ Every stack interning call packs the input, even when the stack is already
 interned. This avoids keeping two copies and encoding the stack for each
 observation during output, but adds work on repeated interning calls. It is not a
 universal ingestion-speed improvement.
-
 The 256-frame limit bounds the local validation buffer. Longer stacks are rejected
 without truncation or changing the output ID.
 
@@ -110,15 +110,16 @@ Here, **x is chosen and enforced by the SDK**, not by the library.
 
 ## Streaming and deterministic output
 
-The serializer writes protobuf fields through nanopb's low-level encoding API.
-A sizing pass computes submessage lengths without assembling a complete
-uncompressed profile. Protobuf bytes flow through 16 KiB input staging and
-16 KiB compressed-output staging on the serializer's stack into a synchronous
-sink. The instance reuses its Zstd workspace across exports.
+The serializer encodes typical protobuf submessages in a single pass into
+bounded stack buffers (falling back to nanopb's sizing stream for samples with
+more than 64 value columns or 64 labels). Protobuf bytes flow through 16 KiB
+input staging and 16 KiB compressed-output staging held alongside the Zstd
+workspace inside the instance, then into a synchronous sink. The instance reuses
+this workspace across exports.
 
-This avoids buffering a second complete profile inside the library. It does not
-remove the cost of observations, metadata, retained capacity or caller-owned
-output. Callers must also account for the serializer's stack space.
+This avoids buffering a second complete profile inside the library and keeps
+serializer stack usage bounded (~4 KiB). It does not remove the cost of
+observations, metadata, retained capacity or caller-owned output.
 
 Metadata and samples are emitted from insertion-ordered storage, not hash-table
 iteration order. Together with fixed encoding order and compression settings,

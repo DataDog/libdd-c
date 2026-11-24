@@ -39,7 +39,7 @@ static ddc_profile_status discard(void *context, const uint8_t *bytes, size_t si
 static void configuration_growth(void) {
   ddc_profile *p = NULL;
   ddc_profile_value_type type = {{"cpu", 3}, {"ns", 2}};
-  CHECK(ddc_profile_create(&type, 1, 1, NULL, &p) == DDC_PROFILE_OK);
+  CHECK(ddc_profile_create(&type, 1, NULL, 1, NULL, &p) == DDC_PROFILE_OK);
   ddc_profile_location location = {0};
   ddc_profile_id frame, stack, labels, other;
   CHECK(ddc_profile_intern_location(p, &location, &frame) == DDC_PROFILE_OK);
@@ -70,7 +70,7 @@ int main(void) {
   configuration_growth();
   ddc_profile *p = NULL;
   ddc_profile_value_type type = {{"cpu", 3}, {"ns", 2}};
-  CHECK(ddc_profile_create(&type, 1, 1, NULL, &p) == DDC_PROFILE_OK);
+  CHECK(ddc_profile_create(&type, 1, NULL, 1, NULL, &p) == DDC_PROFILE_OK);
   /* Synthetic wire IDs cover all widths without millions of metadata entries. */
   uint32_t ids[] = {
       1, 127, 128, 16383, 16384, 2097151, 2097152, 268435455, 268435456, UINT32_MAX - 1

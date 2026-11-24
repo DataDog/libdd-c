@@ -181,7 +181,7 @@ int main(int argc, char **argv) {
   void (*populate[])(ddc_profile *) = {labels, mappings};
   for (size_t k = 0; k < 2; ++k) {
     ddc_profile *p;
-    OK(ddc_profile_create(types, 2, 10, NULL, &p));
+    OK(ddc_profile_create(types, 2, NULL, 10, NULL, &p));
     for (size_t phase = 0; phase < 3; ++phase) {
       if (phase) OK(ddc_profile_reset(p));
       if (phase == 2) OK(ddc_profile_clear_strings(p));

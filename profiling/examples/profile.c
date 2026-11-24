@@ -20,7 +20,8 @@ int main(int argc, char **argv) {
        ddc_profile_string_view_from_cstr("nanoseconds")}
   };
   ddc_profile *profile = NULL;
-  ddc_profile_status status = ddc_profile_create(types, 1, 1000000, NULL, &profile);
+  ddc_profile_status status =
+      ddc_profile_create(types, 1, NULL, 1000000, NULL, &profile);
   ddc_profile_id name = 0, function = 0, location = 0, stack = 0, labels = 0;
   if (status == DDC_PROFILE_OK)
     status = ddc_profile_intern_string(

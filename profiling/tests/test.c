@@ -148,7 +148,7 @@ static void string_views(void) {
       ddc_profile_string_view_from_cstr("cpu"), ddc_profile_string_view_from_cstr("ns")
   };
   ddc_profile *p = NULL;
-  OK(ddc_profile_create(&type, 1, 1, &allocator, &p));
+  OK(ddc_profile_create(&type, 1, NULL, 1, &allocator, &p));
   char bytes[] = {'a', '\0', 'b'};
   ddc_profile_string_view prefix = ddc_profile_string_view_from_cstr(bytes);
   CHECK(prefix.ptr == bytes && prefix.len == 1);
@@ -197,7 +197,7 @@ static void mapping_flags(void) {
   ddc_profile_allocator allocator = {&a, test_alloc, test_free};
   ddc_profile_value_type type = {{"cpu", 3}, {"ns", 2}};
   ddc_profile *p = NULL;
-  OK(ddc_profile_create(&type, 1, 0, &allocator, &p));
+  OK(ddc_profile_create(&type, 1, NULL, 0, &allocator, &p));
   for (int generation = 0; generation < 2; ++generation) {
     ddc_profile_id name = str(p, "work"), file = str(p, "work.c");
     ddc_profile_mapping m = {0, 4096, 0, 0, 0};
@@ -241,7 +241,7 @@ static void semantics(const char *output) {
        {"nanoseconds", sizeof("nanoseconds") - 1}}
   };
   ddc_profile *p = NULL;
-  OK(ddc_profile_create(types, 2, 10000000, &allocator, &p));
+  OK(ddc_profile_create(types, 2, NULL, 10000000, &allocator, &p));
   ddc_profile_id filename = str(p, "native.dll"), build = str(p, "ABCDEF01234567891"),
                  name = str(p, "Worker"), file = str(p, "worker.cpp");
   ddc_profile_mapping m = {0x140000000ULL, 0x140100000ULL, 4096, filename, build};
@@ -422,7 +422,7 @@ static void semantics(const char *output) {
 static void boundaries(void) {
   ddc_profile_value_type type = {{"cpu", sizeof("cpu") - 1}, {"ns", sizeof("ns") - 1}};
   ddc_profile *p = NULL;
-  OK(ddc_profile_create(&type, 1, 1, NULL, &p));
+  OK(ddc_profile_create(&type, 1, NULL, 1, NULL, &p));
   ddc_profile_id stack = 0, labels = 0;
   OK(ddc_profile_intern_stack(p, NULL, 0, &stack));
   OK(ddc_profile_intern_labels(p, NULL, 0, &labels));
@@ -459,7 +459,7 @@ static void warmed_record_and_negative_saturation(void) {
   ddc_profile_allocator allocator = {&a, test_alloc, test_free};
   ddc_profile_value_type type = {{"cpu", sizeof("cpu") - 1}, {"ns", sizeof("ns") - 1}};
   ddc_profile *p = NULL;
-  OK(ddc_profile_create(&type, 1, 1, &allocator, &p));
+  OK(ddc_profile_create(&type, 1, NULL, 1, &allocator, &p));
   ddc_profile_id stack = 0, labels = 0;
   OK(ddc_profile_intern_stack(p, NULL, 0, &stack));
   OK(ddc_profile_intern_labels(p, NULL, 0, &labels));
@@ -494,7 +494,7 @@ static void failed_insert_retries(void) {
   ddc_profile_allocator allocator = {&a, test_alloc, test_free};
   ddc_profile_value_type type = {{"cpu", sizeof("cpu") - 1}, {"ns", sizeof("ns") - 1}};
   ddc_profile *p = NULL;
-  OK(ddc_profile_create(&type, 1, 1, &allocator, &p));
+  OK(ddc_profile_create(&type, 1, NULL, 1, &allocator, &p));
   char large[8000];
   ddc_profile_id id, again;
   for (int i = 0; i < 2; i++) {
@@ -530,7 +530,7 @@ static void rejected_table_growth(void) {
   ddc_profile_allocator allocator = {&a, test_alloc, test_free};
   ddc_profile_value_type type = {{"cpu", sizeof("cpu") - 1}, {"ns", sizeof("ns") - 1}};
   ddc_profile *p = NULL;
-  OK(ddc_profile_create(&type, 1, 1, &allocator, &p));
+  OK(ddc_profile_create(&type, 1, NULL, 1, &allocator, &p));
   ddc_profile_id stable = str(p, "stable"), id;
   /* Allow fitted payloads, but reject small allocations such as table growth.
    * Fill until an insertion needs a larger map, while entry capacity is spare. */
@@ -575,7 +575,7 @@ static void failures(void) {
         {"cpu", sizeof("cpu") - 1}, {"ns", sizeof("ns") - 1}
     };
     ddc_profile *p = NULL;
-    ddc_profile_status status = ddc_profile_create(&type, 1, 1, &allocator, &p);
+    ddc_profile_status status = ddc_profile_create(&type, 1, NULL, 1, &allocator, &p);
     if (status == DDC_PROFILE_OK) {
       ddc_profile_id stack = 0, labels = 0, id = 0;
       for (int i = 0; i < 100; i++) {
@@ -616,7 +616,7 @@ static void packed_stacks(void) {
       {"cpu-time", sizeof("cpu-time") - 1}, {"nanoseconds", sizeof("nanoseconds") - 1}
   };
   ddc_profile *p = NULL;
-  OK(ddc_profile_create(&type, 1, 1, &allocator, &p));
+  OK(ddc_profile_create(&type, 1, NULL, 1, &allocator, &p));
   ddc_profile_id locations[256], ids[DDC_PROFILE_MAX_STACK_DEPTH], stack = 0,
                                                                    labels = 0;
   for (size_t i = 0; i < 256; i++) {
@@ -703,7 +703,7 @@ static void warmed_cycles_and_spike(void) {
       {{"wall", sizeof("wall") - 1}, {"ns", sizeof("ns") - 1}}
   };
   ddc_profile *p = NULL;
-  OK(ddc_profile_create(types, 2, 1, &allocator, &p));
+  OK(ddc_profile_create(types, 2, NULL, 1, &allocator, &p));
   buffer b = {0};
   normal_profile(p);
   export_reset(p, &b);
@@ -758,7 +758,7 @@ static void string_cycles(void) {
   ddc_profile_allocator allocator = {&a, test_alloc, test_free};
   ddc_profile_value_type type = {{"cpu", sizeof("cpu") - 1}, {"ns", sizeof("ns") - 1}};
   ddc_profile *p = NULL;
-  OK(ddc_profile_create(&type, 1, 1, &allocator, &p));
+  OK(ddc_profile_create(&type, 1, NULL, 1, &allocator, &p));
   char payload[70000];
   memset(payload, 'x', sizeof(payload));
   ddc_profile_id old, id;
@@ -812,7 +812,7 @@ static void clear_strings(void) {
   ddc_profile_allocator allocator = {&a, test_alloc, test_free};
   ddc_profile_value_type types[] = {{{"cpu", 3}, {"ns", 2}}, {{"wall", 4}, {"ns", 2}}};
   ddc_profile *p = NULL;
-  OK(ddc_profile_create(types, 2, 7, &allocator, &p));
+  OK(ddc_profile_create(types, 2, NULL, 7, &allocator, &p));
   CHECK(ddc_profile_clear_strings(NULL) == DDC_PROFILE_INVALID);
   size_t calls = a.calls, frees = a.frees, live = a.live;
   OK(ddc_profile_clear_strings(p));
@@ -929,7 +929,7 @@ static void untimed_sum_growth_and_trim(void) {
       {{"wall", sizeof("wall") - 1}, {"ns", sizeof("ns") - 1}}
   };
   ddc_profile *p = NULL;
-  OK(ddc_profile_create(types, 2, 1, &allocator, &p));
+  OK(ddc_profile_create(types, 2, NULL, 1, &allocator, &p));
   buffer b = {0};
   int64_t first[] = {3, 5}, repeat[] = {7, 11};
   ddc_profile_id stack, labels;
@@ -1026,7 +1026,7 @@ static void growth_failures(void) {
         {"cpu", sizeof("cpu") - 1}, {"ns", sizeof("ns") - 1}
     };
     ddc_profile *p = NULL;
-    OK(ddc_profile_create(&type, 1, 1, &allocator, &p));
+    OK(ddc_profile_create(&type, 1, NULL, 1, &allocator, &p));
     ddc_profile_id stable = str(p, "stable"), stack, labels;
     OK(ddc_profile_intern_stack(p, NULL, 0, &stack));
     OK(ddc_profile_intern_labels(p, NULL, 0, &labels));
@@ -1083,7 +1083,7 @@ static void sized_definitions(void) {
   ddc_profile_value_type types[] = {{{name, sizeof(name) - 1}, {unit, sizeof(unit) - 1}}
   };
   ddc_profile *p = NULL;
-  OK(ddc_profile_create(types, 1, 10000000, NULL, &p));
+  OK(ddc_profile_create(types, 1, NULL, 10000000, NULL, &p));
   memset(name, 'x', sizeof(name));
   memset(unit, 'x', sizeof(unit));
   for (int cycle = 0; cycle < 2; ++cycle) {
@@ -1110,16 +1110,20 @@ static void sized_definitions(void) {
     ddc_profile_value_type legacy = {
         {invalid[i], strlen(invalid[i])}, {"nanoseconds", 11}
     };
-    CHECK(ddc_profile_create(&legacy, 1, 1, NULL, &p) == DDC_PROFILE_INVALID && !p);
+    CHECK(
+        ddc_profile_create(&legacy, 1, NULL, 1, NULL, &p) == DDC_PROFILE_INVALID && !p
+    );
     ddc_profile_value_type sized = {{"cpu", 3}, {invalid[i], strlen(invalid[i])}};
-    CHECK(ddc_profile_create(&sized, 1, 1, NULL, &p) == DDC_PROFILE_INVALID && !p);
+    CHECK(
+        ddc_profile_create(&sized, 1, NULL, 1, NULL, &p) == DDC_PROFILE_INVALID && !p
+    );
   }
   ddc_profile_value_type empty = {{NULL, 0}, {NULL, 0}};
-  OK(ddc_profile_create(&empty, 1, 0, NULL, &p));
+  OK(ddc_profile_create(&empty, 1, NULL, 0, NULL, &p));
   ddc_profile_destroy(p);
   empty.type.len = 1;
-  CHECK(ddc_profile_create(&empty, 1, 0, NULL, &p) == DDC_PROFILE_INVALID && !p);
-  CHECK(ddc_profile_create(NULL, 1, 0, NULL, &p) == DDC_PROFILE_INVALID && !p);
+  CHECK(ddc_profile_create(&empty, 1, NULL, 0, NULL, &p) == DDC_PROFILE_INVALID && !p);
+  CHECK(ddc_profile_create(NULL, 1, NULL, 0, NULL, &p) == DDC_PROFILE_INVALID && !p);
 }
 static void ordered_columns_and_partial_retry(void) {
   ddc_profile_value_type types[7];
@@ -1132,7 +1136,7 @@ static void ordered_columns_and_partial_retry(void) {
   allocation a = {0};
   ddc_profile_allocator allocator = {&a, test_alloc, test_free};
   ddc_profile *p = NULL;
-  OK(ddc_profile_create(types, 7, 12345, &allocator, &p));
+  OK(ddc_profile_create(types, 7, NULL, 12345, &allocator, &p));
   for (int cycle = 0; cycle < 2; ++cycle) {
     ddc_profile_id stack, labels, id;
     OK(ddc_profile_intern_stack(p, NULL, 0, &stack));
@@ -1191,7 +1195,7 @@ static void shared_stack_payloads(void) {
   ddc_profile_allocator allocator = {&a, test_alloc, test_free};
   ddc_profile_value_type type = {{"cpu", 3}, {"ns", 2}};
   ddc_profile *p = NULL;
-  OK(ddc_profile_create(&type, 1, 1, &allocator, &p));
+  OK(ddc_profile_create(&type, 1, NULL, 1, &allocator, &p));
   ddc_profile_id stale = 0;
   for (size_t cycle = 0; cycle < 2; cycle++) {
     ddc_profile_id locations[131], ids[256], stacks[4], labels, again;
@@ -1278,7 +1282,7 @@ static void stack_construction_failures(void) {
     ddc_profile_allocator allocator = {&a, test_alloc, test_free};
     ddc_profile_value_type type = {{"cpu", 3}, {"ns", 2}};
     ddc_profile *p = NULL;
-    OK(ddc_profile_create(&type, 1, 1, &allocator, &p));
+    OK(ddc_profile_create(&type, 1, NULL, 1, &allocator, &p));
     ddc_profile_location location = {0};
     ddc_profile_id id, frames[DDC_PROFILE_MAX_STACK_DEPTH], stack, labels,
         unchanged = UINT64_MAX;
@@ -1330,7 +1334,7 @@ static void stack_depth_limit(void) {
   ddc_profile_allocator allocator = {&a, test_alloc, test_free};
   ddc_profile_value_type type = {{"cpu", 3}, {"ns", 2}};
   ddc_profile *p = NULL;
-  OK(ddc_profile_create(&type, 1, 1, &allocator, &p));
+  OK(ddc_profile_create(&type, 1, NULL, 1, &allocator, &p));
   ddc_profile_location location = {0};
   ddc_profile_id frame, frames[DDC_PROFILE_MAX_STACK_DEPTH + 1], stack,
       unchanged = UINT64_MAX;
@@ -1355,7 +1359,7 @@ static void utf8_and_validation(void) {
   ddc_profile_allocator allocator = {&a, test_alloc, test_free};
   ddc_profile_value_type type = {{"cpu", 3}, {"ns", 2}};
   ddc_profile *p = NULL;
-  OK(ddc_profile_create(&type, 1, 1, &allocator, &p));
+  OK(ddc_profile_create(&type, 1, NULL, 1, &allocator, &p));
   /* Valid multi-byte UTF-8 including 2/3/4-byte code points past 8-byte ASCII. */
   const char *valid_utf8[] = {
       "caf\xc3\xa9",
@@ -1397,6 +1401,8 @@ static void utf8_and_validation(void) {
   CHECK(ddc_profile_intern_mapping(p, &bad_map, &id) == DDC_PROFILE_INVALID);
   ddc_profile_id key_a = str(p, "a"), key_b = str(p, "b"), val = str(p, "v");
   ddc_profile_label bad_labels[] = {
+      {0, val, 0, 0, 0},
+      {0, 0, 0, 1, 1},
       {key_a, 0, 0, 0, 2},
       {key_a, val, 0, 1, 1},
       {key_a, 0, 0, 1, 0},
@@ -1452,6 +1458,39 @@ static void utf8_and_validation(void) {
   /* Only the 16 fitted oversized blocks (~320 KB) should be added, not 16 extra
    * 16 KiB normal blocks from stranding the initial normal block. */
   CHECK(a.live - live_before < 16 * (sizeof(big) + 128) + 8192);
+  ddc_profile_destroy(p);
+  CHECK(a.live == 0);
+  /* Custom period_type distinct from types[0], surviving reset & clear_strings. */
+  ddc_profile_value_type alloc_types[] = {
+      {{"alloc-samples", 13}, {"count", 5}}, {{"alloc-space", 11}, {"bytes", 5}}
+  };
+  char pt_name[] = "space", pt_unit[] = "bytes";
+  ddc_profile_value_type pt = {{pt_name, 5}, {pt_unit, 5}};
+  ddc_profile_value_type bad_pt = {{"\xff", 1}, {"bytes", 5}};
+  CHECK(
+      ddc_profile_create(alloc_types, 2, &bad_pt, 524288, &allocator, &p) ==
+          DDC_PROFILE_INVALID &&
+      !p
+  );
+  OK(ddc_profile_create(alloc_types, 2, &pt, 524288, &allocator, &p));
+  memset(pt_name, 'x', sizeof(pt_name));
+  memset(pt_unit, 'x', sizeof(pt_unit));
+  for (int cycle = 0; cycle < 2; ++cycle) {
+    buffer pb = {0};
+    OK(ddc_profile_serialize(p, 0, 1, sink, &pb));
+    uint8_t *raw = NULL;
+    view prof = decode(&pb, &raw);
+    view st0 = sub(prof, 1), ptype = sub(prof, 11);
+    CHECK(text(string_at(prof, number(st0, 1)), "alloc-samples"));
+    CHECK(text(string_at(prof, number(st0, 2)), "count"));
+    CHECK(text(string_at(prof, number(ptype, 1)), "space"));
+    CHECK(text(string_at(prof, number(ptype, 2)), "bytes"));
+    CHECK(number(prof, 12) == 524288);
+    free(raw);
+    free(pb.bytes);
+    OK(ddc_profile_reset(p));
+    OK(ddc_profile_clear_strings(p));
+  }
   ddc_profile_destroy(p);
   CHECK(a.live == 0);
 }
