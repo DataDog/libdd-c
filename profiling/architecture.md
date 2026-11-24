@@ -113,12 +113,13 @@ Here, **x is chosen and enforced by the SDK**, not by the library.
 The serializer writes protobuf fields through nanopb's low-level encoding API.
 A sizing pass computes submessage lengths without assembling a complete
 uncompressed profile. Protobuf bytes flow through 16 KiB input staging and
-16 KiB compressed-output staging on the serializer's stack into a synchronous
-sink. The instance reuses its Zstd workspace across exports.
+16 KiB compressed-output staging held alongside the Zstd workspace inside the
+instance, then into a synchronous sink. The instance reuses this workspace
+across exports.
 
-This avoids buffering a second complete profile inside the library. It does not
-remove the cost of observations, metadata, retained capacity or caller-owned
-output. Callers must also account for the serializer's stack space.
+This avoids buffering a second complete profile inside the library and avoids
+placing 32 KiB of staging buffers on the caller's stack. It does not remove the
+cost of observations, metadata, retained capacity or caller-owned output.
 
 Metadata and samples are emitted from insertion-ordered storage, not hash-table
 iteration order. Together with fixed encoding order and compression settings,

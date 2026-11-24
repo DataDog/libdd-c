@@ -72,7 +72,8 @@ ddc_profile_status ddc_profile_create(
 );
 void ddc_profile_destroy(ddc_profile *profile);
 /* IDs belong to one instance and one reset generation. Zero denotes absent/empty
- * metadata, but is not a valid stack or label-set. Never mix IDs across instances. */
+ * metadata, but is not a valid stack, label-set or label key. Never mix IDs
+ * across instances. Strings must be valid UTF-8. */
 ddc_profile_status ddc_profile_intern_string(
     ddc_profile *, ddc_profile_string_view, ddc_profile_id *
 );
@@ -91,7 +92,8 @@ ddc_profile_status ddc_profile_intern_location(
 ddc_profile_status ddc_profile_intern_stack(
     ddc_profile *, const ddc_profile_id *, size_t, ddc_profile_id *
 );
-/* Label order is significant for interning/untimestamped aggregation. */
+/* Label order is significant for interning/untimestamped aggregation.
+ * Every label requires a nonzero string ID as its key. */
 ddc_profile_status ddc_profile_intern_labels(
     ddc_profile *, const ddc_profile_label *, size_t, ddc_profile_id *
 );
