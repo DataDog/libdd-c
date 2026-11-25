@@ -72,7 +72,12 @@ Clang's raw lexer checks tokens, macro spacing, directive spellings and line num
 in C11 and C++17 modes before export. C++-only constructs may be rejected. Changed
 tokens or unrecognized lexer output stop the export. Platform branches are not
 evaluated. The tests also compile the exported Zstd source and link C and C++
-consumers. Publisher tests additionally use Bash, jq and sha256sum.
+consumers. Publisher checks use Bash, jq and sha256sum in the release image,
+without Python. They fake HTTP and token exchange:
+
+```sh
+bash tests/source_release/test_publish_source.sh
+```
 
 The export preserves relative paths and records input/output hashes and the
 LF-normalized recipe hash in `source-manifest.json`. Canonical vendor files,

@@ -88,10 +88,11 @@ source-release-tests:
 
 source-release-publisher-tests:
   image: registry.ddbuild.io/images/dd-octo-sts-ci-base:2025.06-1
+  timeout: 5m
   needs: []
   tags: ["arch:amd64"]
   script:
-    - python3 -m unittest discover -s tests/source_release -p test_publish_source.py
+    - bash tests/source_release/test_publish_source.sh
 
 vendor-dependencies:
   image: ${CI_IMAGE}
