@@ -37,7 +37,15 @@ RUN apt-get update \
     && /opt/python-tools/bin/ruff --version | grep -Fx "ruff ${RUFF_VERSION}" \
     && rm -rf /var/lib/apt/lists/*
 
-ENV PATH="/opt/llvm/bin:/opt/python-tools/bin:${PATH}"
+COPY --from=registry.ddbuild.io/images/mirror/golang:1.27.0@sha256:4013ae0f9e7994f8535c58c811f8f863fbed38b72e0d51e6592156f758d66146 /usr/local/go /opt/go
+ENV GOMODCACHE=/opt/go-mod
+COPY profiling/tests/consumer/go.mod profiling/tests/consumer/go.sum /tmp/consumer-deps/
+RUN cd /tmp/consumer-deps \
+    && GO111MODULE=on GOTOOLCHAIN=local /opt/go/bin/go mod download \
+    && chmod -R a+rX /opt/go-mod \
+    && rm -rf /tmp/consumer-deps
+
+ENV PATH="/opt/go/bin:/opt/llvm/bin:/opt/python-tools/bin:${PATH}"
 ENV CC=clang CXX=clang++
 
 USER dog

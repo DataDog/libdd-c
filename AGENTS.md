@@ -3,6 +3,11 @@
 
 # Agent instructions
 
+## Git conventions
+
+- Do not add coding-agent co-author trailers to commits.
+- Do not add agent-generated promotional footers to PR descriptions.
+
 ## macOS sanitizer validation
 
 - Use `-DDDC_SANITIZERS=undefined` for local sanitizer validation.

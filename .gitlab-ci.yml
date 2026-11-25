@@ -7,7 +7,7 @@ stages:
 
 variables:
   LLVM_VERSION: "20.1.8"
-  CI_IMAGE: "registry.ddbuild.io/ci/libdd-c@sha256:86248169cda5f47e5f9e7901d15a644ac0274b34236cca55d4d817b3850f9744"
+  CI_IMAGE: "registry.ddbuild.io/ci/libdd-c@sha256:8a6d9b345d3df2f4676e052b1901a6e040885ef25b462a2bfb54284fbeaa2be8"
 
 default:
   retry:
@@ -30,10 +30,14 @@ build-ci-image:
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
       changes:
         - ci/Dockerfile
+        - profiling/tests/consumer/go.mod
+        - profiling/tests/consumer/go.sum
     - changes:
         compare_to: "refs/heads/$CI_DEFAULT_BRANCH"
         paths:
           - ci/Dockerfile
+          - profiling/tests/consumer/go.mod
+          - profiling/tests/consumer/go.sum
     - when: manual
       allow_failure: true
   id_tokens:
@@ -44,7 +48,7 @@ build-ci-image:
       docker buildx build --platform linux/amd64
       --build-arg "LLVM_VERSION=${LLVM_VERSION}"
       --tag "${BUILD_IMAGE}" --label target=build
-      --metadata-file /tmp/buildx-metadata.json --push ci
+      --metadata-file /tmp/buildx-metadata.json --file ci/Dockerfile --push .
     - ddsign sign "${BUILD_IMAGE}" --docker-metadata-file /tmp/buildx-metadata.json
     - docker buildx imagetools inspect "${BUILD_IMAGE}"
 
@@ -87,6 +91,20 @@ vendor-dependencies:
     - cmake -S . -B build/vendor -DDDC_BUILD_VENDOR_TESTS=ON -DCMAKE_BUILD_TYPE=Release
     - cmake --build build/vendor
     - ctest --test-dir build/vendor --output-on-failure --no-tests=error
+
+profiling-consumer:
+  image: ${CI_IMAGE}
+  needs: []
+  tags: ["arch:amd64"]
+  script:
+    - cmake -S . -B build/consumer -DCMAKE_BUILD_TYPE=Release -DDDC_PROFILING_BUILD_CONSUMER_TESTS=ON
+    - cmake --build build/consumer -j4
+    - ctest --test-dir build/consumer --output-on-failure --no-tests=error --timeout 60
+  artifacts:
+    when: always
+    paths:
+      - build/consumer/profiling/tests/consumer/fixtures/
+      - build/consumer/Testing/Temporary/
 
 sanitizers:
   needs: []
