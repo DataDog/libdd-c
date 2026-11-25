@@ -4,6 +4,8 @@
 stages:
   - build-image
   - test
+  - package
+  - release
 
 variables:
   LLVM_VERSION: "20.1.8"
@@ -119,3 +121,45 @@ windows-smoke-test:
   script:
     - Write-Output "Windows CI is configured."
     - $PSVersionTable.PSVersion.ToString()
+
+package-source-release:
+  stage: package
+  image: ${CI_IMAGE}
+  tags: ["arch:amd64"]
+  rules:
+    - if: '$CI_COMMIT_TAG && $CI_COMMIT_TAG !~ /^v[0-9]+\.[0-9]+\.[0-9]+$/'
+      when: never
+    - when: on_success
+  script:
+    - |
+      set -euo pipefail
+      version="${CI_COMMIT_TAG:-v0.0.0}"
+      python3 -m tools.package_source --tag "$version" --output build/source-release
+      tar -xzf "build/source-release/libdd-c-${version}-source.tar.gz" -C build/source-release
+      cmake -S "build/source-release/libdd-c-${version}" -B build/source-release-check \
+        -DCMAKE_BUILD_TYPE=Release -DDDC_BUILD_PROFILING=ON -DDDC_PROFILING_BUILD_EXAMPLES=ON
+      cmake --build build/source-release-check -j4
+      build/source-release-check/profiling/examples/ddc_profile_example_c \
+        build/source-release-check/consumer.pprof.zst
+      build/source-release-check/profiling/examples/ddc_profile_example_cpp
+  artifacts:
+    paths:
+      - build/source-release/*.tar.gz
+      - build/source-release/SHA256SUMS
+      - build/source-release/release.json
+
+publish-source-release:
+  stage: release
+  image: registry.ddbuild.io/images/dd-octo-sts-ci-base:2025.06-1
+  tags: ["arch:amd64"]
+  needs:
+    - job: package-source-release
+      artifacts: true
+  resource_group: "source-release-${CI_COMMIT_TAG}"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/'
+  id_tokens:
+    DDOCTOSTS_ID_TOKEN:
+      aud: dd-octo-sts
+  script:
+    - bash ci/release-source.sh build/source-release

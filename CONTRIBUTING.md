@@ -71,12 +71,53 @@ is compacted. Physical line numbers are preserved; columns change.
 Clang's raw lexer checks tokens, macro spacing, directive spellings and line numbers
 in C11 and C++17 modes before export. C++-only constructs may be rejected. Changed
 tokens or unrecognized lexer output stop the export. Platform branches are not
-evaluated. The tests also compile the
-exported Zstd source and link C and C++ consumers.
+evaluated. The tests also compile the exported Zstd source and link C and C++
+consumers. Publisher tests additionally use Bash, jq and sha256sum.
 
 The export preserves relative paths and records input/output hashes and the
 LF-normalized recipe hash in `source-manifest.json`. Canonical vendor files,
 checksums and generation are unchanged.
+
+## Releases
+
+A push of a protected `vX.Y.Z` tag creates a **draft** GitHub release with
+`libdd-c-vX.Y.Z-source.tar.gz` and `SHA256SUMS`. Publish the draft manually after
+checking its assets. Prerelease tags and branch pipelines cannot publish releases.
+
+The archive contains the committed Git snapshot, with C sources compacted as
+above. It includes licenses, notices, build files and the per-file
+`source-manifest.json`. The vendor maintenance manifest still describes canonical
+inputs; use `source-manifest.json` for exported-file hashes, not the canonical
+vendor integrity check. GitHub's automatic source archives are unmodified tag
+snapshots, not the compact source asset.
+
+Packaging is offline and runs on PRs too, using the placeholder version `v0.0.0`.
+CI extracts the archive, builds profiling and runs its C/C++ examples. To package
+HEAD locally with Clang 20.1.8 on PATH:
+
+```sh
+python3 -m tools.package_source --tag v0.0.0 --output build/source-release
+```
+
+The packager ignores uncommitted/untracked files and rejects symlinks/submodules.
+It normalizes archive paths, modes, owners and timestamps for repeatable output
+with the pinned toolchain. `release.json` records the source commit and archive
+hash for the publishing job. Packaging requires no GitHub write credentials.
+
+Before the first release:
+
+- Protect `v*` release tags in GitHub and GitLab, restricting them to trusted
+  maintainers. The publishing job rejects unprotected GitLab refs. Repository
+  settings are not configured by this code.
+- Merge the `libdd-c.gitlab.release.tags` trust policy in `DataDog/.github` after
+  security-owner review. It permits only tag-push pipelines from this project's
+  CI configuration to request `contents: write` for `libdd-c`.
+
+Publishing uses the same `dd-octo-sts` image and organization-scoped authentication
+as libdatadog. Tokens are revoked on exit. The job checks that the GitHub tag and
+archive match the pipeline commit before creating a draft. Existing releases are
+never overwritten; a failed upload can leave a partial draft for manual cleanup.
+No binaries are published.
 
 ## Licensing
 
