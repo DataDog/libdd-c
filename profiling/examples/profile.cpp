@@ -21,7 +21,7 @@ int main() {
        ddc_profile_string_view_from_cstr("count")}
   };
   ddc_profile *raw = nullptr;
-  if (ddc_profile_create(types, 1, 1, nullptr, &raw) != DDC_PROFILE_OK) return 1;
+  if (ddc_profile_create(types, 1, nullptr, &raw) != DDC_PROFILE_OK) return 1;
   std::unique_ptr<ddc_profile, decltype(&ddc_profile_destroy)> profile(
       raw, ddc_profile_destroy
   );

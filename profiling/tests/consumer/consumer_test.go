@@ -33,8 +33,8 @@ func read(t *testing.T, name string) *profile.Profile {
 		t.Fatal(err)
 	}
 	equal(t, "sample types", p.SampleType, []*profile.ValueType{{Type: "samples", Unit: "count"}, {Type: "cpu", Unit: "nanoseconds"}})
-	equal(t, "period type", p.PeriodType, &profile.ValueType{Type: "samples", Unit: "count"})
-	equal(t, "period", p.Period, int64(10))
+	equal(t, "period type", p.PeriodType, &profile.ValueType{})
+	equal(t, "period", p.Period, int64(0))
 	equal(t, "time", p.TimeNanos, int64(100))
 	equal(t, "duration", p.DurationNanos, int64(100))
 	return p
