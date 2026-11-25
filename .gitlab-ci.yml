@@ -85,6 +85,31 @@ vendor-dependencies:
     - cmake --build build/vendor
     - ctest --test-dir build/vendor --output-on-failure --no-tests=error
 
+dependency-advisories:
+  image: ${CI_IMAGE}
+  needs: []
+  tags: ["arch:amd64"]
+  timeout: 5 minutes
+  allow_failure:
+    exit_codes: [1]
+  rules:
+    - if: '$CI_COMMIT_TAG'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      changes: &advisory_paths
+        - vendor/manifest.json
+        - vendor/CMakeLists.txt
+        - tools/check_dependency_advisories.py
+        - tools/test_dependency_advisories.py
+    - changes:
+        compare_to: "refs/heads/$CI_DEFAULT_BRANCH"
+        paths: *advisory_paths
+  script:
+    - python3 tools/check_dependency_advisories.py --output build/dependency-advisories.json
+  artifacts:
+    when: always
+    paths:
+      - build/dependency-advisories.json
+
 profiling-consumer:
   image: ${CI_IMAGE}
   needs: []

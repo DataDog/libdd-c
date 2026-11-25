@@ -72,13 +72,24 @@ CI runs the build and CTest checks, not `fetch` or full source regeneration.
 Verify new versions and checksums against upstream release information; changing
 a file and its recorded checksum does not verify where it came from.
 
-## Security status
+## Security checks
 
-Vulnerability scanning and security review are still pending. Checksums verify
-file contents, not whether the dependencies are safe.
+Requires Python >= 3.9 and network access, without credentials or extra packages:
 
-Nanopb advisory
-[GHSA-fmpg-qc28-5x4x](https://github.com/nanopb/nanopb/security/advisories/GHSA-fmpg-qc28-5x4x)
-lists `>= 0.4.9.2` as affected without a patched version. The affected decoder is
-not included here, but the advisory still needs review for this build. See the
-[dependency policy](../DEPENDENCIES.md) for the pending scanning work.
+```sh
+python3 tools/check_dependency_advisories.py --output build/dependency-advisories.json
+```
+
+The check queries OSV for exact commits and lists public upstream GitHub advisories.
+Only public upstream identifiers are sent, not source code. CI runs it on manifest,
+vendor build definition, or checker changes, and on tags, retaining the JSON report.
+Exit 1 warns that advisories need review; exit 2 blocks on lookup, response, or
+report errors. No findings is not proof of complete coverage.
+
+`advisory_review` in the manifest records individual GitHub advisory reviews,
+including the nine existing nanopb records. Reviews require the same pin, resolved
+commit, advisory `updated_at`, and `context_sha256`. The context fingerprints the
+imported-file inventory and `vendor/CMakeLists.txt`; its value is in the report.
+Re-review before updating these records, and when dependency usage changes.
+New or changed GitHub advisories and all OSV matches need review. There are no
+blanket project exclusions.
