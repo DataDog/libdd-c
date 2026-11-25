@@ -83,8 +83,10 @@ python3 tools/check_dependency_advisories.py --output build/dependency-advisorie
 The check queries OSV for exact commits and lists public upstream GitHub advisories.
 Only public upstream identifiers are sent, not source code. CI runs it on manifest,
 vendor build definition, or checker changes, and on tags, retaining the JSON report.
-Exit 1 warns that advisories need review; exit 2 blocks on lookup, response, or
-report errors. No findings is not proof of complete coverage.
+By default, exit 1 means advisories need review and exit 2 means a lookup, response,
+or report error. CI uses `--allow-findings`: completed checks return 0, with findings
+reported as warnings; any nonzero exit fails the job. This does not depend on the
+runner preserving distinct error codes. No findings is not proof of complete coverage.
 
 `advisory_review` in the manifest records individual GitHub advisory reviews,
 including the nine existing nanopb records. Reviews require the same pin, resolved

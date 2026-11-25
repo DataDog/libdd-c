@@ -90,8 +90,6 @@ dependency-advisories:
   needs: []
   tags: ["arch:amd64"]
   timeout: 5 minutes
-  allow_failure:
-    exit_codes: [1]
   rules:
     - if: '$CI_COMMIT_TAG'
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
@@ -104,7 +102,7 @@ dependency-advisories:
         compare_to: "refs/heads/$CI_DEFAULT_BRANCH"
         paths: *advisory_paths
   script:
-    - python3 tools/check_dependency_advisories.py --output build/dependency-advisories.json
+    - python3 tools/check_dependency_advisories.py --allow-findings --output build/dependency-advisories.json
   artifacts:
     when: always
     paths:

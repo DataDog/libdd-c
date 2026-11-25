@@ -55,7 +55,7 @@ class AdvisoryTests(unittest.TestCase):
             checker.review_context(self.manifest, self.build)
         )
 
-    def run_main(self, responses=None, error=None):
+    def run_main(self, responses=None, error=None, allow_findings=False):
         manifest = self.root / "manifest.json"
         output = self.root / "report/advisories.json"
         manifest.write_text(json.dumps(self.manifest))
@@ -64,7 +64,10 @@ class AdvisoryTests(unittest.TestCase):
             patch.object(checker, "request_json", side_effect=error or responses),
             contextlib.redirect_stdout(stream),
         ):
-            status = checker.main(["--manifest", str(manifest), "--output", str(output)])
+            arguments = ["--manifest", str(manifest), "--output", str(output)]
+            if allow_findings:
+                arguments.append("--allow-findings")
+            status = checker.main(arguments)
         report = json.loads(stream.getvalue())
         self.assertEqual(json.loads(output.read_text()), report)
         return status, report
@@ -81,6 +84,30 @@ class AdvisoryTests(unittest.TestCase):
         advisory = report["components"][0]["github"][0]
         self.assertTrue(advisory["reviewed"])
         self.assertEqual(advisory["review_reason"], "The decoder is not compiled.")
+
+    def test_allow_findings_preserves_report_and_warns_only_on_findings(self):
+        for findings in ([], [{"id": ADVISORY["ghsa_id"]}]):
+            with (
+                self.subTest(findings=findings),
+                contextlib.redirect_stderr(io.StringIO()) as errors,
+            ):
+                status, report = self.run_main(self.responses(osv=findings), allow_findings=True)
+                self.assertEqual(status, 0)
+                self.assertEqual(
+                    report["status"], "review_required" if findings else "no_unreviewed_advisories"
+                )
+                self.assertEqual("WARNING" in errors.getvalue(), bool(findings))
+
+    def test_allow_findings_does_not_allow_incomplete_checks(self):
+        cases = [
+            (None, TimeoutError("request timed out")),
+            ([([], False), ({"results": []}, False)], None),
+        ]
+        for responses, error in cases:
+            with self.subTest(error=error):
+                status, report = self.run_main(responses, error, allow_findings=True)
+                self.assertEqual(status, 2)
+                self.assertEqual(report["status"], "error")
 
     def test_pin_commit_revision_and_new_advisory_require_review(self):
         original = copy.deepcopy(self.manifest)

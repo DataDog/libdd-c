@@ -168,6 +168,11 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, default=MANIFEST)
     parser.add_argument("--output", type=Path)
+    parser.add_argument(
+        "--allow-findings",
+        action="store_true",
+        help="Return success for advisory findings; incomplete checks still fail.",
+    )
     args = parser.parse_args(argv)
     try:
         components = check(
@@ -181,7 +186,12 @@ def main(argv=None):
             "status": "review_required" if findings else "no_unreviewed_advisories",
             "components": components,
         }
-        status = 1 if findings else 0
+        if findings and args.allow_findings:
+            print(
+                "WARNING: dependency advisories require review; see the JSON report.",
+                file=sys.stderr,
+            )
+        status = 1 if findings and not args.allow_findings else 0
     except Exception as error:
         report = {"status": "error", "error": str(error)}
         status = 2
