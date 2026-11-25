@@ -83,7 +83,15 @@ source-release-tests:
   needs: []
   tags: ["arch:amd64"]
   script:
-    - python3 -m unittest discover -s tests/source_release
+    - python3 -m unittest discover -s tests/source_release -p test_source_release.py
+    - python3 -m unittest discover -s tests/source_release -p test_package_source.py
+
+source-release-publisher-tests:
+  image: registry.ddbuild.io/images/dd-octo-sts-ci-base:2025.06-1
+  needs: []
+  tags: ["arch:amd64"]
+  script:
+    - python3 -m unittest discover -s tests/source_release -p test_publish_source.py
 
 vendor-dependencies:
   image: ${CI_IMAGE}
