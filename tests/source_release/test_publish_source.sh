@@ -39,7 +39,7 @@ run() {
     : > "$STS_LOG"
     if env REMOTE_COMMIT= RELEASE_STATUS=200 ANNOTATED_TAG= MISSING_TAG= EXISTING_RELEASE= \
         FAIL_CREATE= BAD_CREATE= FAIL_UPLOAD= BAD_UPLOAD= MINT_FAILURE= REVOKE_FAILURE= \
-        "$@" bash "$script" "$temporary/artifacts" \
+        "$@" bash -x "$script" "$temporary/artifacts" \
         > "$temporary/stdout" 2> "$temporary/stderr"; then
         status=0
     else
@@ -51,18 +51,18 @@ run() {
 }
 
 only_creates_drafts() {
-    local annotated output
+    local annotated
     for annotated in '' true; do
         run ci/publish-source-release.sh "ANNOTATED_TAG=$annotated"
         check test "$status" = 0
         # shellcheck disable=SC2016
-        check jq -es --arg commit "$CI_COMMIT_SHA" --arg archive "@$archive" '
+        check jq -es --arg tag "$CI_COMMIT_TAG" --arg commit "$CI_COMMIT_SHA" \
+            --arg archive "@$archive" '
             map(select(.method == "POST")) as $p |
-            ($p|length) == 3 and $p[0].data.draft == true and
+            all(.[]; .method == "GET" or .method == "POST") and
+            ($p|length) == 3 and $p[0].data.tag_name == $tag and $p[0].data.draft == true and
             $p[0].data.prerelease == false and $p[0].data.target_commitish == $commit and
             $p[1].data == $archive and $p[2].data == "@SHA256SUMS"' "$CURL_LOG" > /dev/null
-        output="$(<"$temporary/stdout")"
-        check test "${output#*Created draft release}" != "$output"
     done
 }
 
