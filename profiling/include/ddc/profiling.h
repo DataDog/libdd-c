@@ -62,11 +62,10 @@ typedef ddc_profile_status (*ddc_profile_sink)(
 /* Externally synchronize each instance. Callbacks must not reenter it.
  * Inputs are borrowed for the call and copied on success. The output instance
  * is NULL on failure. Definitions are length-aware UTF-8, including embedded NUL.
- * Period is nonnegative, uses types[0]'s unit, and survives reset. */
+ * Sample types survive reset; pprof period_type/period are intentionally omitted. */
 ddc_profile_status ddc_profile_create(
     const ddc_profile_value_type *types,
     size_t n,
-    int64_t period,
     const ddc_profile_allocator *a,
     ddc_profile **out
 );
@@ -119,7 +118,7 @@ ddc_profile_status ddc_profile_serialize(
     ddc_profile_sink sink,
     void *context
 );
-/* Invalidates ALL IDs and empties the profile. Preserves value types/period,
+/* Invalidates ALL IDs and empties the profile. Preserves value types,
  * compression workspace and normal working storage. Exceptional non-string spare
  * capacity is eventually released. All string contents remain cached until
  * clear_strings or destroy, regardless of serialization success.

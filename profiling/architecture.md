@@ -135,6 +135,12 @@ for empty string labels and the unit of numeric zero labels, including timestamp
 zero. This preserves those values without changing public string IDs or assigning
 a nonempty unit.
 
+Although pprof defines `period_type` (field 11) and `period` (field 12), a
+single profile can carry multiple sample value types with different units and
+semantics, making one profile-wide period ambiguous (OpenTelemetry profiles
+model sampling periods more cleanly per profile/signal). This core intentionally
+omits `period_type` and `period` from both its API and serialized pprof output.
+
 ## Failure and ownership boundaries
 
 A failed record must not partially commit an observation or update its sums.

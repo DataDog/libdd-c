@@ -162,7 +162,6 @@ struct ddc_profile {
   size_t config_size;
   value_type *types;
   size_t types_size;
-  int64_t period;
   ddc_profile_id timestamp_key;
 };
 static void *default_alloc(void *c, size_t n) {
@@ -808,7 +807,6 @@ static ddc_profile_status prepare_workspace(ddc_profile *p) {
 ddc_profile_status ddc_profile_create(
     const ddc_profile_value_type *types,
     size_t n,
-    int64_t period,
     const ddc_profile_allocator *a,
     ddc_profile **out
 ) {
@@ -817,8 +815,7 @@ ddc_profile_status ddc_profile_create(
   }
   *out = NULL;
   if (!types || !n || n > (SIZE_MAX - sizeof(observation)) / sizeof(int64_t) ||
-      n > SIZE_MAX / sizeof(value_type) || period < 0 ||
-      (a && (!a->alloc || !a->free))) {
+      n > SIZE_MAX / sizeof(value_type) || (a && (!a->alloc || !a->free))) {
     return DDC_PROFILE_INVALID;
   }
   size_t bytes = 0;
@@ -848,7 +845,6 @@ ddc_profile_status ddc_profile_create(
   string_map_init(&p->strings, p);
   p->stride = sizeof(observation) + n * sizeof(int64_t);
   p->type_count = n;
-  p->period = period;
   p->config_size = bytes;
   p->types_size = n * sizeof(value_type);
   p->config = allocate(p, bytes);
@@ -1230,9 +1226,7 @@ ddc_profile_status ddc_profile_serialize(
     ok = ok && pb_encode_tag(&s, PB_WT_STRING, 6) &&
          pb_encode_string(&s, (const pb_byte_t *)"", 0);
   }
-  ok = ok && field(&s, 9, (uint64_t)start) && field(&s, 10, (uint64_t)(end - start)) &&
-       emit_submessage(&s, 11, emit_type, p, &p->types[0], buf, sizeof(buf)) &&
-       field(&s, 12, (uint64_t)p->period);
+  ok = ok && field(&s, 9, (uint64_t)start) && field(&s, 10, (uint64_t)(end - start));
   for (size_t i = 0; i < p->count && ok; i++) {
     ok = emit_submessage(
         &s, 2, emit_sample, p, p->observations + (i * p->stride), buf, sizeof(buf)

@@ -29,7 +29,7 @@ cmake --build /tmp/ddc-consumer
 
 1. **Create** a profile with `ddc_profile_create`. Supply the sample types and
    units in the same order as the values you will record. Configuration is copied.
-   The period is nonnegative and uses the first sample type and unit.
+   Pprof `period_type` and `period` are intentionally not emitted.
 2. **Intern metadata**: strings, mappings, functions, locations, stacks and labels.
    Keep their IDs for subsequent calls. Stacks are leaf-first, with at most
    `DDC_PROFILE_MAX_STACK_DEPTH` (256) frames. Intern empty stacks and label sets
@@ -44,7 +44,7 @@ cmake --build /tmp/ddc-consumer
    and the duration must fit in `int64_t`. Output is one Zstandard-compressed
    pprof frame.
 5. **Reset** with `ddc_profile_reset` to start the next profile. Reintern metadata:
-   all IDs become invalid. Value types, period and reusable working storage are
+   all IDs become invalid. Value types and reusable working storage are
    retained. Call `ddc_profile_destroy` when finished.
 
 IDs belong to one instance and one reset generation. Do not share them across
