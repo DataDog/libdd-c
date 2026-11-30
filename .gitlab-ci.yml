@@ -90,6 +90,9 @@ profiling-consumer:
   needs: []
   tags: ["arch:amd64"]
   script:
+    # The pinned image's read-only module cache can predate dependency updates.
+    - export GOMODCACHE="$(mktemp -d)"
+    - (cd profiling/tests/consumer && GO111MODULE=on GOWORK=off GOTOOLCHAIN=local go mod download)
     - cmake -S . -B build/consumer -DCMAKE_BUILD_TYPE=Release -DDDC_PROFILING_BUILD_CONSUMER_TESTS=ON
     - cmake --build build/consumer -j4
     - ctest --test-dir build/consumer --output-on-failure --no-tests=error --timeout 60
