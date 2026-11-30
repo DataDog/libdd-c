@@ -34,7 +34,7 @@
  * re-running without the "-x legacy/zstd_legacy.h" option (it excludes the
  * legacy support at the source level).
  *
- * Note: multithreading is enabled for all platforms apart from Emscripten.
+ * Multithreading is disabled.
  */
 #define DEBUGLEVEL 0
 #define ZSTD_NO_INLINE
@@ -51,6 +51,7 @@
 #define ZSTD_LEGACY_SUPPORT 0
 #undef ZSTD_MULTITHREAD
 #define ZSTD_TRACE 0
+#define ZSTD_NO_TRACE
 /* We compress profiles at level 1, which only uses ZSTD_fast, so exclude all other strategies to reduce binary size. */
 #define ZSTD_EXCLUDE_DFAST_BLOCK_COMPRESSOR
 #define ZSTD_EXCLUDE_GREEDY_BLOCK_COMPRESSOR
@@ -79,8 +80,6 @@
 #include "common/entropy_common.c"
 #include "common/error_private.c"
 #include "common/fse_decompress.c"
-#include "common/threading.c"
-#include "common/pool.c"
 #include "common/zstd_common.c"
 
 #include "compress/fse_compress.c"
@@ -91,11 +90,5 @@
 #include "compress/zstd_compress_superblock.c"
 #include "compress/zstd_preSplit.c"
 #include "compress/zstd_compress.c"
-#include "compress/zstd_double_fast.c"
 #include "compress/zstd_fast.c"
-#include "compress/zstd_lazy.c"
 #include "compress/zstd_ldm.c"
-#include "compress/zstd_opt.c"
-#ifdef ZSTD_MULTITHREAD
-#include "compress/zstdmt_compress.c"
-#endif

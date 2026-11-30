@@ -21,18 +21,28 @@ approval step.
    For nanopb, keep heap allocation disabled, custom streams enabled and the notices
    describing our changes. For Zstd, compare its upstream generation input with
    `vendor/maintenance/zstd-in.c`. Check the enabled compression strategies and use
-   of caller-provided workspace. Regenerate `zstd.c` using the script from the pinned
-   Zstd release, then extract the matching headers. Review our symbol renaming and
-   the private `symbols.cmake` map, including extra symbols produced by the compiler.
-   Avoid unrelated edits to upstream code. Change `tools/dependencies.py` only if
-   the steps needed to recreate the checked-in files change, and review those steps.
+   of caller-provided workspace. `tools/zstd_vendor.py` runs the pinned release's
+   amalgamator and selects the declarations for `zstd.h` from its upstream header.
+   Keep `HEADER_TYPES` and `HEADER_FUNCTIONS` limited to what consumers use. Extend
+   the extraction rules when adding types; do not rewrite upstream structures or
+   enums by hand. Missing or ambiguous declarations must fail generation. Review
+   signature changes, excluded files and headers, and retain licenses and comments.
+   Review our symbol renaming and the private `symbols.cmake` map, including extra
+   symbols produced by the compiler. Avoid unrelated edits to upstream code.
+   Review any changes to the steps needed to recreate the checked-in files.
 3. **Update records.** Update versions, exact commits, URLs for those source versions
    and SHA256 checksums for downloaded and checked-in files in `vendor/manifest.json`.
    Update `vendor/README.md`, root `LICENSE-3rdparty.csv`, `NOTICE` and the relevant
    `vendor/licenses/` texts. Keep notices within the source and record license
    changes. Commit imported or regenerated code separately from our configuration
    and tooling changes.
-4. **Run the shared checks** from the root (Python >= 3.9, CMake >= 3.21, C11):
+4. **Run the shared checks** from the root (Python >= 3.9, CMake >= 3.21, C11).
+   Use a fresh cache directory when source pins change. For Zstd changes, after
+   `fetch` below, run
+   `python3 tools/dependencies.py generate-zstd --cache /tmp/libdd-c-upstream`
+   before `reproduce`. This writes `vendor/zstd.c` and `vendor/zstd.h` and updates
+   their checksums and the configuration checksum in the manifest. Review those
+   outputs; byte-for-byte reproduction does not establish that the recipe is correct.
 
    ```sh
    python3 tools/dependencies.py fetch --cache /tmp/libdd-c-upstream
