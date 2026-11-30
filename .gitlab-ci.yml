@@ -30,14 +30,10 @@ build-ci-image:
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
       changes:
         - ci/Dockerfile
-        - profiling/tests/consumer/go.mod
-        - profiling/tests/consumer/go.sum
     - changes:
         compare_to: "refs/heads/$CI_DEFAULT_BRANCH"
         paths:
           - ci/Dockerfile
-          - profiling/tests/consumer/go.mod
-          - profiling/tests/consumer/go.sum
     - when: manual
       allow_failure: true
   id_tokens:
@@ -90,6 +86,9 @@ profiling-consumer:
   needs: []
   tags: ["arch:amd64"]
   script:
+    # Download consumer Go modules directly instead of baking them into CI_IMAGE.
+    - export GOMODCACHE="$(mktemp -d)"
+    - (cd profiling/tests/consumer && GO111MODULE=on GOWORK=off GOTOOLCHAIN=local go mod download)
     - cmake -S . -B build/consumer -DCMAKE_BUILD_TYPE=Release -DDDC_PROFILING_BUILD_CONSUMER_TESTS=ON
     - cmake --build build/consumer -j4
     - ctest --test-dir build/consumer --output-on-failure --no-tests=error --timeout 60
