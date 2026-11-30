@@ -48,6 +48,49 @@
       "repository": "https://github.com/nanopb/nanopb",
       "pin": "93550bb52a6216a7396d0a168a42b3a88223d811",
       "version": "0.4.9.3",
+      "advisory_review": {
+        "pin": "93550bb52a6216a7396d0a168a42b3a88223d811",
+        "commit": "93550bb52a6216a7396d0a168a42b3a88223d811",
+        "context_sha256": "00b852ee038a81ba2f1bbc8a07ecaaafa57ffe462e0abb2f05a2cbbf73a81ad8",
+        "github": {
+          "GHSA-fmpg-qc28-5x4x": {
+            "updated_at": "2026-11-11T12:09:53Z",
+            "reason": "The vulnerable oneof callback decoding path is absent: pb_decode.c is not imported or built."
+          },
+          "GHSA-5v96-h584-4px4": {
+            "updated_at": "2026-11-11T12:10:13Z",
+            "reason": "Fixed in 0.4.9.3. The preceding decode and release paths required by the reported cases are not built."
+          },
+          "GHSA-p24j-vqcp-x988": {
+            "updated_at": "2026-08-24T14:05:39Z",
+            "reason": "Fixed in 0.4.9.2; we use 0.4.9.3 and do not build the decoder. The fix-bypass advisory is reviewed separately."
+          },
+          "GHSA-9w99-4pfq-6396": {
+            "updated_at": "2026-08-25T07:56:22Z",
+            "reason": "Requires recursive untrusted-message decoding. pb_decode.c is not imported or built; no optional nesting limit is relied upon."
+          },
+          "GHSA-xwqq-qxmw-hj5r": {
+            "updated_at": "2024-12-02T15:16:30Z",
+            "reason": "Fixed in 0.4.9.1. pb_decode_ex(PB_DECODE_DELIMITED) is not built."
+          },
+          "GHSA-7mv5-5mxh-qg88": {
+            "updated_at": "2021-03-23T17:29:34Z",
+            "reason": "Fixed in 0.4.5. The decoder is not built and PB_ENABLE_MALLOC is explicitly undefined."
+          },
+          "GHSA-85rr-4rh9-hhwh": {
+            "updated_at": "2020-11-25T16:47:46Z",
+            "reason": "Fixed in 0.4.4. The decoder is not built and PB_ENABLE_MALLOC is explicitly undefined."
+          },
+          "GHSA-3p39-mfxg-hrq4": {
+            "updated_at": "2020-06-23T12:19:25Z",
+            "reason": "Encoder issue fixed in 0.4.2. Our 0.4.9.3 pb_enc_bytes() checks bytes->size against the static storage bound before encoding."
+          },
+          "GHSA-gcx3-7m76-287p": {
+            "updated_at": "2020-02-04T02:53:50Z",
+            "reason": "Fixed in 0.4.1. The decoder is not built and PB_ENABLE_MALLOC is explicitly undefined."
+          }
+        }
+      },
       "license_file": "vendor/licenses/nanopb.txt",
       "inventory": {
         "Component": "nanopb 0.4.9.3",
