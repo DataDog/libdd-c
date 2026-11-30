@@ -22,7 +22,7 @@ ctest --test-dir /tmp/ddc-consumer --output-on-failure --no-tests=error --timeou
 
 Configure, build and test run offline and fail if Go or cached modules are missing.
 Add `-DDDC_PROFILING_BUILD_TESTS=ON` to include the existing C tests.
-CI provisions Go and modules through `ci/Dockerfile`.
+CI provisions Go through `ci/Dockerfile` and downloads modules in the `profiling-consumer` job.
 
 ## Results
 
