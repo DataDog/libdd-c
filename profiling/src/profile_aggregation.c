@@ -1327,6 +1327,9 @@ static bool stream_sample(
 static bool sample_fits_fast_buf(
     size_t stack_bytes, size_t type_count, size_t label_count, bool has_timestamp
 ) {
+  if (stack_bytes > SAMPLE_BUF_SIZE) {
+    return false;
+  }
   size_t stack_wire =
       stack_bytes ? DDC_PB_TAG_BYTES(1) + varint64_size(stack_bytes) + stack_bytes : 0;
   if (stack_wire > SAMPLE_BUF_SIZE) {

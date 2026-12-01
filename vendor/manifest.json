@@ -51,7 +51,7 @@
       "advisory_review": {
         "pin": "93550bb52a6216a7396d0a168a42b3a88223d811",
         "commit": "93550bb52a6216a7396d0a168a42b3a88223d811",
-        "context_sha256": "00b852ee038a81ba2f1bbc8a07ecaaafa57ffe462e0abb2f05a2cbbf73a81ad8",
+        "context_sha256": "d17bfd49ad13723231b370a29837f796d92a21f0e01e2aa6e59c8711d9e407dd",
         "github": {
           "GHSA-fmpg-qc28-5x4x": {
             "updated_at": "2026-11-11T12:09:53Z",

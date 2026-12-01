@@ -48,6 +48,39 @@ static void check_payload(ddc_profile *p, const uint32_t *ids, size_t count) {
 static void differential_metadata_and_labels(void) {
   /* Differential byte-for-byte checks against nanopb at worst-case widths. */
   {
+    const uint64_t vals[] = {
+        0,
+        1,
+        127,
+        128,
+        16383,
+        16384,
+        (1ULL << 21) - 1,
+        1ULL << 21,
+        (1ULL << 28) - 1,
+        1ULL << 28,
+        (1ULL << 35) - 1,
+        1ULL << 35,
+        (1ULL << 42) - 1,
+        1ULL << 42,
+        (1ULL << 49) - 1,
+        1ULL << 49,
+        (1ULL << 56) - 1,
+        1ULL << 56,
+        (1ULL << 63) - 1,
+        1ULL << 63,
+        UINT64_MAX
+    };
+    for (size_t i = 0; i < sizeof(vals) / sizeof(*vals); ++i) {
+      uint8_t actual[MAX_VARINT64_BYTES], expected[16];
+      size_t alen = (size_t)(put_varint64(actual, vals[i]) - actual);
+      CHECK(alen == varint64_size(vals[i]));
+      pb_ostream_t ref = pb_ostream_from_buffer(expected, sizeof(expected));
+      CHECK(pb_encode_varint(&ref, vals[i]));
+      CHECK(alen == ref.bytes_written && !memcmp(actual, expected, alen));
+    }
+  }
+  {
     const uint32_t tags[] = {1, 15, 16, 2047, 2048, 262143, 262144, 33554431, 33554432};
     for (size_t i = 0; i < sizeof(tags) / sizeof(*tags); ++i) {
       uint8_t actual[MAX_VARINT64_BYTES], expected[16];
@@ -160,7 +193,11 @@ static void differential_metadata_and_labels(void) {
   }
 }
 static void check_sample_diff(
-    size_t num_values, size_t num_labels, size_t num_frames, int has_timestamp
+    size_t num_values,
+    size_t num_labels,
+    size_t num_frames,
+    int has_timestamp,
+    int expect_fast
 ) {
   ddc_profile_value_type *types = calloc(num_values, sizeof(*types));
   stored_label *ls = num_labels ? calloc(num_labels, sizeof(*ls)) : NULL;
@@ -220,9 +257,11 @@ static void check_sample_diff(
   compressor c = {0};
   c.input = staging;
   CHECK(write_sample(&c, p, o, ts_wire, empty));
-  if (sample_fits_fast_buf(
-          (size_t)(pend - packed), num_values, num_labels, has_timestamp != 0
-      )) {
+  bool fast = sample_fits_fast_buf(
+      (size_t)(pend - packed), num_values, num_labels, has_timestamp != 0
+  );
+  CHECK(fast == (expect_fast != 0));
+  if (fast) {
     CHECK(body.bytes_written <= SAMPLE_BUF_SIZE);
   }
   CHECK(c.used == msg.bytes_written && !memcmp(staging, ref_msg, c.used));
@@ -249,8 +288,9 @@ static ddc_profile_status counting_sink(
   return DDC_PROFILE_OK;
 }
 static void stream_sample_crossing_staging(void) {
-  /* 1200 negative numeric labels (~20 KiB) exceed STAGING_SIZE (16 KiB) in a single
-   * Sample, exercising mid-sample Zstd flushes and sink failure + retry. */
+  /* 9000 negative numeric labels (~153 KiB) exceed the 128 KiB Zstd windowLog=17
+   * block size in a single Sample, forcing mid-sample Zstd flushes to the sink and
+   * exercising mid-sample DDC_PROFILE_OUTPUT propagation + clean retry. */
   ddc_profile *p = NULL;
   ddc_profile_value_type type = {{"cpu", 3}, {"ns", 2}};
   CHECK(ddc_profile_create(&type, 1, NULL, &p) == DDC_PROFILE_OK);
@@ -259,12 +299,16 @@ static void stream_sample_crossing_staging(void) {
       ddc_profile_intern_string(p, (ddc_profile_string_view){"k", 1}, &key) ==
       DDC_PROFILE_OK
   );
-  ddc_profile_label many[1200];
-  for (size_t i = 0; i < 1200; ++i) {
-    many[i] =
-        (ddc_profile_label){.key = key, .num = INT64_MIN + (int64_t)i, .is_numeric = 1};
+  const size_t count = 9000;
+  ddc_profile_label *many = calloc(count, sizeof(*many));
+  CHECK(many != NULL);
+  for (size_t i = 0; i < count; ++i) {
+    many[i] = (ddc_profile_label){
+        .key = key, .num = INT64_MIN + (int64_t)(i * 2654435761ULL), .is_numeric = 1
+    };
   }
-  CHECK(ddc_profile_intern_labels(p, many, 1200, &labels) == DDC_PROFILE_OK);
+  CHECK(ddc_profile_intern_labels(p, many, count, &labels) == DDC_PROFILE_OK);
+  free(many);
   CHECK(ddc_profile_intern_stack(p, NULL, 0, &stack) == DDC_PROFILE_OK);
   int64_t value = 1;
   CHECK(ddc_profile_record(p, stack, labels, &value, 1, 0, 0) == DDC_PROFILE_OK);
@@ -273,7 +317,7 @@ static void stream_sample_crossing_staging(void) {
   CHECK(fail.calls == 1);
   sink_state ok = {0, 0, 0};
   CHECK(ddc_profile_serialize(p, 0, 1, counting_sink, &ok) == DDC_PROFILE_OK);
-  CHECK(ok.bytes > 0);
+  CHECK(ok.calls > 1 && ok.bytes > 0);
   ddc_profile_destroy(p);
 }
 static ddc_profile_status discard(void *context, const uint8_t *bytes, size_t size) {
@@ -315,15 +359,17 @@ int main(void) {
   differential_metadata_and_labels();
   /* Exact worst-case fast-path Sample (256 max frames, 64 INT64_MIN values, 64 labels +
    * ts). */
-  check_sample_diff(64, 64, DDC_PROFILE_MAX_STACK_DEPTH, 1);
+  check_sample_diff(64, 64, DDC_PROFILE_MAX_STACK_DEPTH, 1, 1);
+  /* Empty stack, 0 labels, no timestamp (fast path). */
+  check_sample_diff(1, 0, 0, 0, 1);
   /* >64 values with 0 labels: fits fast-path buffer via exact worst-case bound. */
-  check_sample_diff(65, 0, DDC_PROFILE_MAX_STACK_DEPTH, 1);
+  check_sample_diff(65, 0, DDC_PROFILE_MAX_STACK_DEPTH, 1, 1);
   /* >64 values with 0 labels exceeding SAMPLE_BUF_SIZE: streaming path, no timestamp.
    */
-  check_sample_diff(250, 0, DDC_PROFILE_MAX_STACK_DEPTH, 0);
+  check_sample_diff(250, 0, DDC_PROFILE_MAX_STACK_DEPTH, 0, 0);
   /* Oversized streaming Sample (>64 values and >64 labels), with and without ts. */
-  check_sample_diff(70, 80, DDC_PROFILE_MAX_STACK_DEPTH, 1);
-  check_sample_diff(70, 80, DDC_PROFILE_MAX_STACK_DEPTH, 0);
+  check_sample_diff(70, 80, DDC_PROFILE_MAX_STACK_DEPTH, 1, 0);
+  check_sample_diff(70, 80, DDC_PROFILE_MAX_STACK_DEPTH, 0, 0);
   stream_sample_crossing_staging();
   configuration_growth();
   ddc_profile *p = NULL;
