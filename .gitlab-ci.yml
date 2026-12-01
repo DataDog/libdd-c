@@ -99,6 +99,23 @@ vendor-dependencies:
     - cmake --build build/vendor
     - ctest --test-dir build/vendor --output-on-failure --no-tests=error
 
+profiling-unit-tests:
+  image: ${CI_IMAGE}
+  needs: []
+  tags: ["arch:amd64"]
+  script:
+    - >-
+      cmake -S . -B build/profiling-release -DCMAKE_BUILD_TYPE=Release
+      -DDDC_PROFILING_BUILD_TESTS=ON -DDDC_PROFILING_BUILD_ZSTD_TESTS=OFF
+    - cmake --build build/profiling-release -j4
+    - ctest --test-dir build/profiling-release --output-on-failure --no-tests=error --timeout 60
+    - >-
+      cmake -S . -B build/profiling-sanitizers -DCMAKE_BUILD_TYPE=Debug
+      -DDDC_PROFILING_BUILD_TESTS=ON -DDDC_PROFILING_BUILD_ZSTD_TESTS=OFF
+      -DDDC_SANITIZERS=address,undefined
+    - cmake --build build/profiling-sanitizers -j4
+    - ctest --test-dir build/profiling-sanitizers --output-on-failure --no-tests=error --timeout 60
+
 profiling-consumer:
   image: ${CI_IMAGE}
   needs: []

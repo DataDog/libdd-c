@@ -1418,7 +1418,7 @@ static void utf8_and_validation(void) {
   CHECK(ddc_profile_serialize(p, INT64_MIN, 0, sink, &b) == DDC_PROFILE_INVALID);
   CHECK(ddc_profile_serialize(p, 0, 1, NULL, &b) == DDC_PROFILE_INVALID);
   CHECK(ddc_profile_serialize(NULL, 0, 1, sink, &b) == DDC_PROFILE_INVALID);
-  /* Oversized (>4 KiB) sample exercises the nanopb sizing-stream fallback path. */
+  /* Oversized (>4 KiB) sample exercises the two-pass streaming sample path. */
   ddc_profile_label many[400] = {{0}};
   for (size_t i = 0; i < 400; ++i) {
     many[i].key = key_a;

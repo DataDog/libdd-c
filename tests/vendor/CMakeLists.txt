@@ -6,7 +6,7 @@ target_include_directories(ddc_vendor_smoke PRIVATE "${PROJECT_SOURCE_DIR}/vendo
 target_compile_definitions(ddc_vendor_smoke PRIVATE ${DDC_PROFILE_VENDOR_SYMBOLS})
 target_compile_features(ddc_vendor_smoke PRIVATE c_std_11)
 set_target_properties(ddc_vendor_smoke PROPERTIES C_EXTENSIONS OFF)
-target_link_libraries(ddc_vendor_smoke PRIVATE ddc_private_dependencies)
+target_link_libraries(ddc_vendor_smoke PRIVATE ddc_private_dependencies ddc_private_nanopb)
 ddc_instrument(ddc_vendor_smoke)
 add_test(NAME vendor-smoke COMMAND ddc_vendor_smoke)
 

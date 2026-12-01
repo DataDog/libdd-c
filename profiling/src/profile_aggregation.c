@@ -1,4 +1,5 @@
 /* Copyright 2026 Datadog, Inc. SPDX-License-Identifier: Apache-2.0 */
+#include <assert.h>
 #include <limits.h>
 #include <stdbool.h>
 #include <stdlib.h>
@@ -983,30 +984,60 @@ ddc_profile_status ddc_profile_record(
 }
 
 /* Inline protobuf wire helpers with compile-time derived worst-case bounds.
- * Typical submessages encode in one pass into stack buffers; samples exceeding
- * SAMPLE_FAST_LIMIT columns or labels stream through the same label/field helpers. */
+ * Samples whose worst-case encoded body fits in SAMPLE_BUF_SIZE encode in one
+ * pass into a stack buffer; larger samples stream through the same helpers. */
+#define DDC_PB_TAG_BYTES(tag) \
+  ((tag) < 16u         ? 1u   \
+   : (tag) < 2048u     ? 2u   \
+   : (tag) < 262144u   ? 3u   \
+   : (tag) < 33554432u ? 4u   \
+                       : 5u)
 enum {
   MAX_VARINT32_BYTES = 5,
   MAX_VARINT64_BYTES = 10,
-  MAX_TYPE_BODY_BYTES = 2 * (1 + MAX_VARINT32_BYTES),
-  MAX_MAPPING_BODY_BYTES = (1 + MAX_VARINT32_BYTES) + (3 * (1 + MAX_VARINT64_BYTES)) +
-                           (2 * (1 + MAX_VARINT32_BYTES)) + (3 * 2),
-  MAX_FUNCTION_BODY_BYTES = (4 * (1 + MAX_VARINT32_BYTES)) + (1 + MAX_VARINT64_BYTES),
-  MAX_LINE_BODY_BYTES = (1 + MAX_VARINT32_BYTES) + (1 + MAX_VARINT64_BYTES),
-  MAX_LOCATION_BODY_BYTES = (2 * (1 + MAX_VARINT32_BYTES)) + (1 + MAX_VARINT64_BYTES) +
-                            1 + 1 + MAX_LINE_BODY_BYTES,
-  MAX_LABEL_BODY_BYTES =
-      (1 + MAX_VARINT32_BYTES) + (1 + MAX_VARINT64_BYTES) + (1 + MAX_VARINT32_BYTES),
-  MAX_LABEL_WIRE_BYTES = 1 + 1 + MAX_LABEL_BODY_BYTES,
-  MAX_STACK_WIRE_BYTES =
-      1 + MAX_VARINT32_BYTES + (MAX_VARINT32_BYTES * DDC_PROFILE_MAX_STACK_DEPTH),
+  MAX_TYPE_BODY_BYTES = (DDC_PB_TAG_BYTES(1) + MAX_VARINT32_BYTES) +
+                        (DDC_PB_TAG_BYTES(2) + MAX_VARINT32_BYTES),
+  MAX_MAPPING_BODY_BYTES = (DDC_PB_TAG_BYTES(1) + MAX_VARINT32_BYTES) +
+                           (DDC_PB_TAG_BYTES(2) + MAX_VARINT64_BYTES) +
+                           (DDC_PB_TAG_BYTES(3) + MAX_VARINT64_BYTES) +
+                           (DDC_PB_TAG_BYTES(4) + MAX_VARINT64_BYTES) +
+                           (DDC_PB_TAG_BYTES(5) + MAX_VARINT32_BYTES) +
+                           (DDC_PB_TAG_BYTES(6) + MAX_VARINT32_BYTES) +
+                           (DDC_PB_TAG_BYTES(7) + 1) + (DDC_PB_TAG_BYTES(8) + 1) +
+                           (DDC_PB_TAG_BYTES(9) + 1),
+  MAX_FUNCTION_BODY_BYTES = (DDC_PB_TAG_BYTES(1) + MAX_VARINT32_BYTES) +
+                            (DDC_PB_TAG_BYTES(2) + MAX_VARINT32_BYTES) +
+                            (DDC_PB_TAG_BYTES(3) + MAX_VARINT32_BYTES) +
+                            (DDC_PB_TAG_BYTES(4) + MAX_VARINT32_BYTES) +
+                            (DDC_PB_TAG_BYTES(5) + MAX_VARINT64_BYTES),
+  MAX_LINE_BODY_BYTES = (DDC_PB_TAG_BYTES(1) + MAX_VARINT32_BYTES) +
+                        (DDC_PB_TAG_BYTES(2) + MAX_VARINT64_BYTES),
+  MAX_LOCATION_BODY_BYTES = (DDC_PB_TAG_BYTES(1) + MAX_VARINT32_BYTES) +
+                            (DDC_PB_TAG_BYTES(2) + MAX_VARINT32_BYTES) +
+                            (DDC_PB_TAG_BYTES(3) + MAX_VARINT64_BYTES) +
+                            DDC_PB_TAG_BYTES(4) + 1 + MAX_LINE_BODY_BYTES,
+  MAX_LABEL_BODY_BYTES = (DDC_PB_TAG_BYTES(1) + MAX_VARINT32_BYTES) +
+                         (DDC_PB_TAG_BYTES(3) + MAX_VARINT64_BYTES) +
+                         (DDC_PB_TAG_BYTES(4) + MAX_VARINT32_BYTES),
+  MAX_LABEL_WIRE_BYTES = DDC_PB_TAG_BYTES(3) + 1 + MAX_LABEL_BODY_BYTES,
+  MAX_STACK_WIRE_BYTES = DDC_PB_TAG_BYTES(1) + MAX_VARINT32_BYTES +
+                         (MAX_VARINT32_BYTES * DDC_PROFILE_MAX_STACK_DEPTH),
+  MAX_VALUE_WIRE_BYTES = DDC_PB_TAG_BYTES(2) + MAX_VARINT64_BYTES,
   SAMPLE_FAST_LIMIT = 64,
-  SAMPLE_BUF_SIZE = MAX_STACK_WIRE_BYTES +
-                    (SAMPLE_FAST_LIMIT * (1 + MAX_VARINT64_BYTES)) +
+  SAMPLE_HDR_MAX_BYTES = DDC_PB_TAG_BYTES(2) + MAX_VARINT32_BYTES,
+  SAMPLE_BUF_SIZE = MAX_STACK_WIRE_BYTES + (SAMPLE_FAST_LIMIT * MAX_VALUE_WIRE_BYTES) +
                     ((SAMPLE_FAST_LIMIT + 1) * MAX_LABEL_WIRE_BYTES)
 };
+_Static_assert(DDC_PB_TAG_BYTES(3) == 1, "Label tag must fit in 1 byte");
+_Static_assert(DDC_PB_TAG_BYTES(4) == 1, "Line tag must fit in 1 byte");
 _Static_assert(MAX_LINE_BODY_BYTES < 128, "Line length must fit in 1-byte varint");
 _Static_assert(MAX_LABEL_BODY_BYTES < 128, "Label length must fit in 1-byte varint");
+_Static_assert(
+    (DDC_PB_TAG_BYTES(1) + MAX_VARINT32_BYTES) +
+            (DDC_PB_TAG_BYTES(2) + MAX_VARINT32_BYTES) <=
+        MAX_LABEL_BODY_BYTES,
+    "String label must fit in MAX_LABEL_BODY_BYTES"
+);
 
 static inline uint8_t *put_varint64(uint8_t *out, uint64_t v) {
   while (v >= 0x80u) {
@@ -1032,29 +1063,31 @@ static inline uint8_t *put_field(uint8_t *out, uint32_t tag, uint64_t v) {
   return put_varint64(out, v);
 }
 static inline uint8_t *encode_label_wire(
-    uint8_t *out, const stored_label *l, uint64_t empty
+    uint8_t *out, const stored_label *l, uint32_t empty
 ) {
-  uint8_t buf[MAX_LABEL_BODY_BYTES];
-  uint8_t *p = put_field(buf, 1, l->key);
+  out[0] = (3u << 3) | 2u;
+  uint8_t *p = put_field(out + 2, 1, l->key);
   if (l->is_numeric) {
-    uint64_t unit = l->num_unit || l->num ? (uint64_t)l->num_unit : empty;
+    uint32_t unit = l->num_unit || l->num ? l->num_unit : empty;
     p = put_field(p, 3, (uint64_t)l->num);
     p = put_field(p, 4, unit);
   } else {
-    p = put_field(p, 2, l->str ? (uint64_t)l->str : empty);
+    p = put_field(p, 2, l->str ? l->str : empty);
   }
-  size_t len = (size_t)(p - buf);
-  out = put_tag(out, 3, 2);
-  *out++ = (uint8_t)len;
-  memcpy(out, buf, len);
-  return out + len;
+  size_t len = (size_t)(p - (out + 2));
+  assert(len <= MAX_LABEL_BODY_BYTES);
+  out[1] = (uint8_t)len;
+  assert((size_t)(p - out) <= MAX_LABEL_WIRE_BYTES);
+  return p;
 }
 static inline size_t encode_type_body(
     uint8_t *buf, ddc_profile *p, const value_type *t
 ) {
   uint8_t *end = put_field(buf, 1, wire(p, t->type));
   end = put_field(end, 2, wire(p, t->unit));
-  return (size_t)(end - buf);
+  size_t len = (size_t)(end - buf);
+  assert(len <= MAX_TYPE_BODY_BYTES);
+  return len;
 }
 static inline size_t encode_mapping_body(uint8_t *buf, const entry *e) {
   const stored_mapping *m = e->k.data;
@@ -1073,7 +1106,9 @@ static inline size_t encode_mapping_body(uint8_t *buf, const entry *e) {
   if (e->mapping_flags & MAPPING_HAS_LINE_NUMBERS) {
     end = put_field(end, 9, 1);
   }
-  return (size_t)(end - buf);
+  size_t len = (size_t)(end - buf);
+  assert(len <= MAX_MAPPING_BODY_BYTES);
+  return len;
 }
 static inline size_t encode_function_body(uint8_t *buf, const entry *e) {
   const stored_function *f = e->k.data;
@@ -1082,7 +1117,9 @@ static inline size_t encode_function_body(uint8_t *buf, const entry *e) {
   end = put_field(end, 3, f->system_name);
   end = put_field(end, 4, f->filename);
   end = put_field(end, 5, (uint64_t)f->start_line);
-  return (size_t)(end - buf);
+  size_t len = (size_t)(end - buf);
+  assert(len <= MAX_FUNCTION_BODY_BYTES);
+  return len;
 }
 static inline size_t encode_location_body(uint8_t *buf, const entry *e) {
   const stored_location *l = e->k.data;
@@ -1090,25 +1127,30 @@ static inline size_t encode_location_body(uint8_t *buf, const entry *e) {
   end = put_field(end, 2, l->mapping);
   end = put_field(end, 3, l->address);
   if (l->function) {
-    uint8_t line[MAX_LINE_BODY_BYTES];
-    uint8_t *lend = put_field(line, 1, l->function);
+    end[0] = (4u << 3) | 2u;
+    uint8_t *lend = put_field(end + 2, 1, l->function);
     lend = put_field(lend, 2, (uint64_t)l->line);
-    size_t llen = (size_t)(lend - line);
-    end = put_tag(end, 4, 2);
-    *end++ = (uint8_t)llen;
-    memcpy(end, line, llen);
-    end += llen;
+    size_t llen = (size_t)(lend - (end + 2));
+    assert(llen <= MAX_LINE_BODY_BYTES);
+    end[1] = (uint8_t)llen;
+    end = lend;
   }
-  return (size_t)(end - buf);
+  size_t len = (size_t)(end - buf);
+  assert(len <= MAX_LOCATION_BODY_BYTES);
+  return len;
 }
 static inline uint8_t *encode_stack_wire(uint8_t *out, const entry *stack) {
   if (!stack->k.size) {
     return out;
   }
+  uint8_t *start = out;
   out = put_tag(out, 1, 2);
   out = put_varint64(out, stack->k.size);
   memcpy(out, stack->k.data, stack->k.size);
-  return out + stack->k.size;
+  out += stack->k.size;
+  (void)start;
+  assert((size_t)(out - start) <= MAX_STACK_WIRE_BYTES);
+  return out;
 }
 
 typedef struct {
@@ -1117,7 +1159,7 @@ typedef struct {
   void *context;
   ddc_profile_status status;
   uint8_t *input, *output;
-  size_t used, written;
+  size_t used;
 } compressor;
 static bool compress_chunk(compressor *c, ZSTD_EndDirective mode) {
   ZSTD_inBuffer in = {c->input, c->used, 0};
@@ -1138,10 +1180,6 @@ static bool compress_chunk(compressor *c, ZSTD_EndDirective mode) {
   return true;
 }
 static bool stream_write(compressor *c, const uint8_t *bytes, size_t n) {
-  if (n > SIZE_MAX - c->written) {
-    return false;
-  }
-  c->written += n;
   if (n <= (size_t)STAGING_SIZE - c->used) {
     if (n) {
       memcpy(c->input + c->used, bytes, n);
@@ -1165,10 +1203,12 @@ static bool stream_write(compressor *c, const uint8_t *bytes, size_t n) {
   return true;
 }
 static bool write_delimited_header(compressor *c, uint32_t tag, size_t len) {
-  uint8_t hdr[1 + MAX_VARINT64_BYTES + MAX_VARINT64_BYTES];
+  uint8_t hdr[MAX_VARINT64_BYTES + MAX_VARINT64_BYTES];
   uint8_t *end = put_tag(hdr, tag, 2);
   end = put_varint64(end, len);
-  return stream_write(c, hdr, (size_t)(end - hdr));
+  size_t n = (size_t)(end - hdr);
+  assert(n <= sizeof(hdr));
+  return stream_write(c, hdr, n);
 }
 static bool write_delimited(
     compressor *c, uint32_t tag, const uint8_t *bytes, size_t n
@@ -1176,38 +1216,56 @@ static bool write_delimited(
   return write_delimited_header(c, tag, n) && stream_write(c, bytes, n);
 }
 static bool write_varint_field(compressor *c, uint32_t tag, uint64_t v) {
-  uint8_t buf[MAX_VARINT32_BYTES + MAX_VARINT64_BYTES];
+  uint8_t buf[MAX_VARINT64_BYTES + MAX_VARINT64_BYTES];
   uint8_t *end = put_field(buf, tag, v);
-  return stream_write(c, buf, (size_t)(end - buf));
+  size_t n = (size_t)(end - buf);
+  assert(n <= sizeof(buf));
+  return stream_write(c, buf, n);
 }
 static bool write_type(
     compressor *c, uint32_t tag, ddc_profile *p, const value_type *t
 ) {
   uint8_t buf[MAX_TYPE_BODY_BYTES];
-  return write_delimited(c, tag, buf, encode_type_body(buf, p, t));
+  size_t len = encode_type_body(buf, p, t);
+  assert(len <= sizeof(buf));
+  return write_delimited(c, tag, buf, len);
 }
 static bool write_mapping(compressor *c, const entry *e) {
   uint8_t buf[MAX_MAPPING_BODY_BYTES];
-  return write_delimited(c, 3, buf, encode_mapping_body(buf, e));
+  size_t len = encode_mapping_body(buf, e);
+  assert(len <= sizeof(buf));
+  return write_delimited(c, 3, buf, len);
 }
 static bool write_function(compressor *c, const entry *e) {
   uint8_t buf[MAX_FUNCTION_BODY_BYTES];
-  return write_delimited(c, 5, buf, encode_function_body(buf, e));
+  size_t len = encode_function_body(buf, e);
+  assert(len <= sizeof(buf));
+  return write_delimited(c, 5, buf, len);
 }
 static bool write_location(compressor *c, const entry *e) {
   uint8_t buf[MAX_LOCATION_BODY_BYTES];
-  return write_delimited(c, 4, buf, encode_location_body(buf, e));
+  size_t len = encode_location_body(buf, e);
+  assert(len <= sizeof(buf));
+  return write_delimited(c, 4, buf, len);
 }
-static size_t label_wire_size(const stored_label *l, uint64_t empty) {
-  uint8_t tmp[MAX_LABEL_WIRE_BYTES];
-  return (size_t)(encode_label_wire(tmp, l, empty) - tmp);
+static inline size_t label_wire_size(const stored_label *l, uint32_t empty) {
+  size_t body = DDC_PB_TAG_BYTES(1) + varint64_size(l->key);
+  if (l->is_numeric) {
+    uint32_t unit = l->num_unit || l->num ? l->num_unit : empty;
+    body += DDC_PB_TAG_BYTES(3) + varint64_size((uint64_t)l->num);
+    body += DDC_PB_TAG_BYTES(4) + varint64_size(unit);
+  } else {
+    body += DDC_PB_TAG_BYTES(2) + varint64_size(l->str ? l->str : empty);
+  }
+  assert(body <= MAX_LABEL_BODY_BYTES);
+  return DDC_PB_TAG_BYTES(3) + 1 + body;
 }
 static bool stream_sample(
     compressor *c,
     ddc_profile *p,
     const observation *o,
     uint32_t ts_wire,
-    uint64_t empty
+    uint32_t empty
 ) {
   const entry *stack = &p->entries[o->stack_idx];
   const entry *labels = &p->entries[o->labels_idx];
@@ -1216,10 +1274,10 @@ static bool stream_sample(
   size_t label_count = labels->k.size / sizeof(stored_label);
   size_t total = 0;
   if (stack->k.size) {
-    total += 1 + varint64_size(stack->k.size) + stack->k.size;
+    total += DDC_PB_TAG_BYTES(1) + varint64_size(stack->k.size) + stack->k.size;
   }
   for (size_t i = 0; i < p->type_count; i++) {
-    size_t add = 1 + varint64_size((uint64_t)values[i]);
+    size_t add = DDC_PB_TAG_BYTES(2) + varint64_size((uint64_t)values[i]);
     if (add > SIZE_MAX - total) {
       return false;
     }
@@ -1266,19 +1324,38 @@ static bool stream_sample(
   }
   return true;
 }
+static bool sample_fits_fast_buf(
+    size_t stack_bytes, size_t type_count, size_t label_count, bool has_timestamp
+) {
+  size_t stack_wire =
+      stack_bytes ? DDC_PB_TAG_BYTES(1) + varint64_size(stack_bytes) + stack_bytes : 0;
+  if (stack_wire > SAMPLE_BUF_SIZE) {
+    return false;
+  }
+  size_t rem = SAMPLE_BUF_SIZE - stack_wire;
+  if (type_count > rem / MAX_VALUE_WIRE_BYTES) {
+    return false;
+  }
+  rem -= type_count * MAX_VALUE_WIRE_BYTES;
+  size_t total_labels = label_count + (has_timestamp ? 1u : 0u);
+  return total_labels >= label_count && total_labels <= rem / MAX_LABEL_WIRE_BYTES;
+}
 static bool write_sample(
     compressor *c,
     ddc_profile *p,
     const observation *o,
     uint32_t ts_wire,
-    uint64_t empty
+    uint32_t empty
 ) {
   const entry *stack = &p->entries[o->stack_idx];
   const entry *labels = &p->entries[o->labels_idx];
   size_t label_count = labels->k.size / sizeof(stored_label);
-  if (p->type_count <= SAMPLE_FAST_LIMIT && label_count <= SAMPLE_FAST_LIMIT) {
-    uint8_t buf[SAMPLE_BUF_SIZE];
-    uint8_t *end = encode_stack_wire(buf, stack);
+  if (sample_fits_fast_buf(
+          stack->k.size, p->type_count, label_count, o->has_timestamp != 0
+      )) {
+    uint8_t buf[SAMPLE_HDR_MAX_BYTES + SAMPLE_BUF_SIZE];
+    uint8_t *body = buf + SAMPLE_HDR_MAX_BYTES;
+    uint8_t *end = encode_stack_wire(body, stack);
     const int64_t *values = (const int64_t *)(o + 1);
     for (size_t i = 0; i < p->type_count; i++) {
       end = put_field(end, 2, (uint64_t)values[i]);
@@ -1291,7 +1368,16 @@ static bool write_sample(
       stored_label ts = {ts_wire, 0, 0, 1, o->timestamp};
       end = encode_label_wire(end, &ts, empty);
     }
-    return write_delimited(c, 2, buf, (size_t)(end - buf));
+    size_t body_len = (size_t)(end - body);
+    assert(body_len <= SAMPLE_BUF_SIZE);
+    size_t hdr_len = DDC_PB_TAG_BYTES(2) + varint64_size(body_len);
+    assert(hdr_len <= SAMPLE_HDR_MAX_BYTES);
+    uint8_t *hdr = body - hdr_len;
+    uint8_t *hdr_end = put_tag(hdr, 2, 2);
+    hdr_end = put_varint64(hdr_end, body_len);
+    (void)hdr_end;
+    assert(hdr_end == body);
+    return stream_write(c, hdr, hdr_len + body_len);
   }
   return stream_sample(c, p, o, ts_wire, empty);
 }
@@ -1374,7 +1460,7 @@ ddc_profile_status ddc_profile_serialize(
   ok = ok && write_varint_field(&c, 9, (uint64_t)start) &&
        write_varint_field(&c, 10, (uint64_t)(end - start));
   uint32_t ts_wire = p->has_timestamps ? wire(p, p->timestamp_key) : 0;
-  uint32_t empty = (uint32_t)(p->string_count + 1);
+  uint32_t empty = p->string_count + 1;
   for (size_t i = 0; i < p->count && ok; i++) {
     ok = write_sample(
         &c, p, (const observation *)(p->observations + (i * p->stride)), ts_wire, empty
