@@ -33,25 +33,18 @@ GitHub release.
    GitHub advisories. Do not proceed with unreviewed findings or an incomplete
    (exit `2`) check.
 
-4. **Check formatting and Python lint:**
+4. **Land the version bump.** Open a PR for the `VERSION` update (and any
+   manifest advisory review updates from step 3), wait for review and green CI,
+   and merge to `main`.
 
-   ```sh
-   uvx ruff==0.17.5 check .
-   uvx ruff==0.17.5 format --check .
-   ```
-
-   If Clang 20.1.8 is available locally, optionally dry-run source packaging
-   against the release commit:
+   If Clang 20.1.8 is available locally, you can optionally dry-run source
+   packaging against the release commit:
 
    ```sh
    python3 -m tools.package_source --tag vX.Y.Z --output build/source-release
    ```
 
-5. **Land the version bump.** Open a PR for the `VERSION` update (and any
-   manifest advisory review updates from step 3), wait for review and green CI,
-   and merge to `main`.
-
-6. **Tag and verify the draft release.** Only after explicit user confirmation,
+5. **Tag and verify the draft release.** Only after explicit user confirmation,
    create a signed tag `vX.Y.Z` matching `VERSION` on the merged `main` commit
    and push it:
 
@@ -65,6 +58,6 @@ GitHub release.
    release. Verify the draft release assets, `SHA256SUMS`, and release notes
    before publishing manually.
 
-7. **Report before publishing.** Summarize the target `vX.Y.Z` tag, commit SHA,
+6. **Report before publishing.** Summarize the target `vX.Y.Z` tag, commit SHA,
    vulnerability-check outcome (including coverage gaps), CI status, and any
    remaining prerequisites from `CONTRIBUTING.md`.
