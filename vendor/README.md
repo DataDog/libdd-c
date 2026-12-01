@@ -56,7 +56,7 @@ options.
 [`manifest.json`](manifest.json) records exact source versions, URLs, checksums
 and the source repositories used to produce the checked-in files. Follow the
 [dependency policy](../DEPENDENCIES.md) and
-[upgrade instructions](../.pi/skills/dependency-upgrade/SKILL.md) when updating.
+[upgrade instructions](../.agents/skills/dependency-upgrade/SKILL.md) when updating.
 
 To check that the upstream sources and our changes recreate the checked-in files:
 
@@ -81,7 +81,7 @@ python3 tools/check_dependency_advisories.py --output build/dependency-advisorie
 ```
 
 Run this locally before releases or dependency updates (see
-[release-vulnerability-check](../.pi/skills/release-vulnerability-check/SKILL.md)).
+[release-vulnerability-check](../.agents/skills/release-vulnerability-check/SKILL.md)).
 The check queries OSV for exact commits and lists public upstream GitHub advisories.
 Only public upstream identifiers are sent, not source code. Exit 0 means no
 unreviewed advisories, exit 1 means advisories need review, and exit 2 means a

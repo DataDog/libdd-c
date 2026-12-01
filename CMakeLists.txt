@@ -1,7 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026-Present Datadog, Inc.
 cmake_minimum_required(VERSION 3.21)
-project(libdd_c LANGUAGES C)
+
+set_property(
+  DIRECTORY
+  APPEND
+  PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION"
+)
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" DDC_VERSION_RAW)
+string(STRIP "${DDC_VERSION_RAW}" DDC_VERSION)
+if(NOT DDC_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
+  message(FATAL_ERROR "Invalid VERSION '${DDC_VERSION}'; expected MAJOR.MINOR.PATCH")
+endif()
+
+project(libdd_c VERSION ${DDC_VERSION} LANGUAGES C)
 
 include(cmake/Sanitizers.cmake)
 add_subdirectory(vendor)

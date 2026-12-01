@@ -85,6 +85,10 @@ checksums and generation are unchanged.
 
 ## Releases
 
+The repository version lives in the root `VERSION` file (`MAJOR.MINOR.PATCH`)
+and is exposed in CMake as `libdd_c_VERSION` / `DDC_VERSION`. See the
+[release skill](.agents/skills/release/SKILL.md) for the pre-release checklist.
+
 A push of a protected `vX.Y.Z` tag creates a **draft** GitHub release with
 `libdd-c-vX.Y.Z-source.tar.gz` and `SHA256SUMS`. Publish the draft manually after
 checking its assets. Prerelease tags and branch pipelines cannot publish releases.
