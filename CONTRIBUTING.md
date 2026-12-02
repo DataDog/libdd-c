@@ -87,46 +87,18 @@ checksums and generation are unchanged.
 
 The repository version lives in the root `VERSION` file (`MAJOR.MINOR.PATCH`)
 and is exposed in CMake as `libdd_c_VERSION` / `DDC_VERSION`. See the
-[release skill](.agents/skills/release/SKILL.md) for the pre-release checklist.
+[release skill](.agents/skills/release/SKILL.md) for the release checklist.
 
-A push of a protected `vX.Y.Z` tag creates a **draft** GitHub release with
-`libdd-c-vX.Y.Z-source.tar.gz` and `SHA256SUMS`. Publish the draft manually after
-checking its assets. Prerelease tags and branch pipelines cannot publish releases.
+Pushing a `vX.Y.Z` tag packages the committed Git snapshot (with C sources
+compacted as above and per-file hashes in `source-manifest.json`) into
+`libdd-c-vX.Y.Z-source.tar.gz` and `SHA256SUMS`, and creates a **draft** GitHub
+release for manual review and publication. No binaries are published.
 
-The archive contains the committed Git snapshot, with C sources compacted as
-above. It includes licenses, notices, build files and the per-file
-`source-manifest.json`. The vendor maintenance manifest still describes canonical
-inputs; use `source-manifest.json` for exported-file hashes, not the canonical
-vendor integrity check. GitHub's automatic source archives are unmodified tag
-snapshots, not the compact source asset.
-
-Packaging is offline and runs on PRs too, using the placeholder version `v0.0.0`.
-CI extracts the archive, builds profiling and runs its C/C++ examples. To package
-HEAD locally with Clang 20.1.8 on PATH:
+To test packaging locally with Clang 20.1.8 on `PATH`:
 
 ```sh
 python3 -m tools.package_source --tag v0.0.0 --output build/source-release
 ```
-
-The packager ignores uncommitted/untracked files and rejects symlinks/submodules.
-It normalizes archive paths, modes, owners and timestamps for repeatable output
-with the pinned toolchain. `release.json` records the source commit and archive
-hash for the publishing job. Packaging requires no GitHub write credentials.
-
-Before the first release:
-
-- Protect `v*` release tags in GitHub and GitLab, restricting them to trusted
-  maintainers. The publishing job rejects unprotected GitLab refs. Repository
-  settings are not configured by this code.
-- Merge the `libdd-c.gitlab.release.tags` trust policy in `DataDog/.github` after
-  security-owner review. It permits only tag-push pipelines from this project's
-  CI configuration to request `contents: write` for `libdd-c`.
-
-Publishing uses the same `dd-octo-sts` image and organization-scoped authentication
-as libdatadog. Tokens are revoked on exit. The job checks that the GitHub tag and
-archive match the pipeline commit before creating a draft. Existing releases are
-never overwritten; a failed upload can leave a partial draft for manual cleanup.
-No binaries are published.
 
 ## Licensing
 
