@@ -115,9 +115,10 @@ hash for the publishing job. Packaging requires no GitHub write credentials.
 
 Before the first release:
 
-- Protect `v*` release tags in GitHub and GitLab, restricting them to trusted
-  maintainers. The publishing job rejects unprotected GitLab refs. Repository
-  settings are not configured by this code.
+- Protect `v*` release tags in GitHub (`protect-tags` ruleset), restricting them
+  to trusted maintainers. GitLab is a mirror fed from GitHub; `gitlab-admin-worker`
+  reconciles branch protections and mirrors tags without configuring GitLab
+  protected tags, so tag protection is enforced on GitHub.
 - Merge the `libdd-c.gitlab.release.tags` trust policy in `DataDog/.github` after
   security-owner review. It permits only tag-push pipelines from this project's
   CI configuration to request `contents: write` for `libdd-c`.

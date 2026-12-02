@@ -121,7 +121,7 @@ token_cleanup_on_success_and_failures() {
 
 refuses_untrusted_triggers_before_minting() {
     local setting
-    for setting in CI_PIPELINE_SOURCE=web CI_COMMIT_REF_PROTECTED=false \
+    for setting in CI_PIPELINE_SOURCE=web \
         CI_PROJECT_PATH=DataDog/other CI_COMMIT_TAG=v0.1.0-rc.1 CI_COMMIT_TAG=; do
         run ci/release-source.sh "$setting"
         check test "$status" != 0

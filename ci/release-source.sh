@@ -5,10 +5,9 @@
 set +x
 set -euo pipefail
 
-if [[ "${CI_PIPELINE_SOURCE:-}" != push || "${CI_PROJECT_PATH:-}" != DataDog/libdd-c ||
-      "${CI_COMMIT_REF_PROTECTED:-false}" != true ]] ||
+if [[ "${CI_PIPELINE_SOURCE:-}" != push || "${CI_PROJECT_PATH:-}" != DataDog/libdd-c ]] ||
    [[ ! "${CI_COMMIT_TAG:-}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-    echo "Source releases require a protected vX.Y.Z tag push in DataDog/libdd-c." >&2
+    echo "Source releases require a vX.Y.Z tag push in DataDog/libdd-c (got source='${CI_PIPELINE_SOURCE:-}', project='${CI_PROJECT_PATH:-}', tag='${CI_COMMIT_TAG:-}')." >&2
     exit 1
 fi
 
