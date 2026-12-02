@@ -111,13 +111,13 @@ Here, **x is chosen and enforced by the SDK**, not by the library.
 
 ## Streaming and deterministic output
 
-The serializer writes protobuf fields through nanopb's low-level encoding API,
-encoding typical submessages in a single pass into bounded stack buffers
-(`pb_ostream_from_buffer`) and falling back to nanopb's sizing stream only when
-a submessage exceeds the buffer. Protobuf bytes flow through 16 KiB input
-staging and 16 KiB compressed-output staging held alongside the Zstd workspace
-inside the instance, then into a synchronous sink. The instance reuses this
-workspace across exports.
+The serializer encodes protobuf messages directly with inline wire helpers and
+compile-time derived worst-case stack buffer bounds. Samples whose worst-case
+encoded body fits in the stack buffer encode in one pass; larger samples stream
+through the same label and field helpers after computing exact length. Protobuf
+bytes flow through 16 KiB input staging and 16 KiB compressed-output staging
+held alongside the Zstd workspace inside the instance, then into a synchronous
+sink. The instance reuses this workspace across exports.
 
 This avoids buffering a second complete profile inside the library and keeps
 serializer stack usage bounded (~4 KiB). It does not remove the cost of

@@ -8,13 +8,15 @@ checked-in sources without downloading dependencies.
 | --- | --- | --- | --- |
 | Verstable | 2.2.1 | Hash table | MIT |
 | rapidhash | V3 | Hashing | MIT |
-| nanopb | 0.4.9.3 | Protobuf encoding | Zlib |
+| nanopb | 0.4.9.3 | Test-only protobuf reference encoder | Zlib |
 | Zstandard | 1.5.7 | Compression | BSD-3-Clause |
 
 ## Configuration and limitations
 
-- **nanopb:** Encoding only; no decoder or code generator. Heap allocation is
-  disabled and custom streams are enabled.
+- **nanopb:** Test-only (`ddc_private_nanopb`, `EXCLUDE_FROM_ALL`), not linked
+  into production `ddc::profiling` or `ddc_private_dependencies`. Encoding only;
+  no decoder or code generator. Heap allocation is disabled and custom streams
+  are enabled.
 - **Zstd:** Compression only, with the fast compression strategy. Threading,
   assembly, legacy support and tracing are disabled. Zstd does not allocate its
   own working memory. The libdd-c code using it must supply a memory buffer.
