@@ -31,6 +31,10 @@ endif()
 
 option(DDC_BUILD_VENDOR_TESTS "Build private dependency smoke tests" OFF)
 if(DDC_BUILD_VENDOR_TESTS)
+  if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/vendor/CMakeLists.txt")
+    message(FATAL_ERROR
+      "DDC_BUILD_VENDOR_TESTS requires tests/vendor, which is not included in source release archives.")
+  endif()
   enable_testing()
   add_subdirectory(tests/vendor)
 endif()

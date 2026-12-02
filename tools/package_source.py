@@ -18,6 +18,40 @@ from pathlib import Path, PurePosixPath
 from tools.source_release import RELEASE_MANIFEST, export_sources
 
 TAG = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+\Z")
+RELEASE_FILES = frozenset(
+    {
+        "CMakeLists.txt",
+        "LICENSE",
+        "LICENSE-3rdparty.csv",
+        "NOTICE",
+        "README.md",
+        "VERSION",
+        "profiling/CMakeLists.txt",
+        "profiling/README.md",
+        "vendor/CMakeLists.txt",
+        "vendor/README.md",
+        "vendor/manifest.json",
+        "vendor/symbols.cmake",
+    }
+)
+RELEASE_DIRECTORIES = (
+    PurePosixPath("cmake"),
+    PurePosixPath("profiling/examples"),
+    PurePosixPath("profiling/include"),
+    PurePosixPath("profiling/src"),
+    PurePosixPath("vendor/licenses"),
+)
+
+
+def is_release_path(path):
+    posix = PurePosixPath(path.as_posix())
+    if any(part.startswith(".") for part in posix.parts):
+        return False
+    if posix.as_posix() in RELEASE_FILES:
+        return True
+    if any(posix.is_relative_to(directory) for directory in RELEASE_DIRECTORIES):
+        return True
+    return len(posix.parts) == 2 and posix.parts[0] == "vendor" and posix.suffix in {".c", ".h"}
 
 
 def git_snapshot(root):
@@ -65,7 +99,7 @@ def package(tag, output, root=None):
     with tempfile.TemporaryDirectory() as temporary:
         temporary = Path(temporary)
         snapshot = temporary / "snapshot"
-        paths = unpack_snapshot(data, snapshot)
+        paths = [path for path in unpack_snapshot(data, snapshot) if is_release_path(path)]
         exported = temporary / prefix
         manifest = export_sources(paths, exported, root=snapshot)
         manifest.update({"git_commit": commit, "tag": tag})

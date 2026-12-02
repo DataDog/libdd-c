@@ -16,18 +16,24 @@ COMMIT = "a" * 40
 SOURCE = b"/* Copyright 2026 Example. */\nint value = 3; /* ordinary words */\n"
 
 
-def snapshot():
+def make_snapshot(entries):
     data = io.BytesIO()
     with tarfile.open(fileobj=data, mode="w") as archive:
-        for name, contents, mode in [
-            ("vendor/test.c", SOURCE, 0o644),
-            ("LICENSE", b"License text\n", 0o644),
-            ("run.sh", b"#!/bin/sh\nexit 0\n", 0o755),
-        ]:
+        for name, contents, mode in entries:
             member = tarfile.TarInfo(name)
             member.size, member.mode, member.mtime = len(contents), mode, 12345
             archive.addfile(member, io.BytesIO(contents))
     return data.getvalue()
+
+
+def snapshot():
+    return make_snapshot(
+        [
+            ("vendor/test.c", SOURCE, 0o644),
+            ("LICENSE", b"License text\n", 0o644),
+            ("profiling/examples/run.sh", b"#!/bin/sh\nexit 0\n", 0o755),
+        ]
+    )
 
 
 class PackageTests(unittest.TestCase):
@@ -61,8 +67,94 @@ class PackageTests(unittest.TestCase):
                 entry = manifest["files"]["vendor/test.c"]
                 self.assertEqual(entry["source_sha256"], hashlib.sha256(SOURCE).hexdigest())
                 self.assertEqual(entry["sha256"], hashlib.sha256(transformed).hexdigest())
-                self.assertEqual(archive.getmember(prefix + "run.sh").mode, 0o755)
+                self.assertEqual(
+                    archive.getmember(prefix + "profiling/examples/run.sh").mode, 0o755
+                )
                 self.assertTrue(all(x.mtime == x.uid == x.gid == 0 for x in archive))
+
+    def test_allowlist_includes_required_files_and_excludes_internal_paths(self):
+        included = [
+            "VERSION",
+            "CMakeLists.txt",
+            "LICENSE",
+            "NOTICE",
+            "LICENSE-3rdparty.csv",
+            "README.md",
+            "cmake/Sanitizers.cmake",
+            "profiling/CMakeLists.txt",
+            "profiling/README.md",
+            "profiling/include/ddc/profiling.h",
+            "profiling/src/profile_aggregation.c",
+            "profiling/examples/CMakeLists.txt",
+            "profiling/examples/profile.c",
+            "profiling/examples/profile.cpp",
+            "vendor/CMakeLists.txt",
+            "vendor/symbols.cmake",
+            "vendor/README.md",
+            "vendor/manifest.json",
+            "vendor/licenses/zstd.txt",
+            "vendor/zstd.c",
+            "vendor/zstd.h",
+        ]
+        excluded = [
+            ".gitlab-ci.yml",
+            "ci/Dockerfile",
+            "ci/release-source.sh",
+            ".github/CODEOWNERS",
+            ".github/PULL_REQUEST_TEMPLATE.md",
+            ".agents/skills/release/SKILL.md",
+            "AGENTS.md",
+            "CONTRIBUTING.md",
+            "DEPENDENCIES.md",
+            "repository.datadog.yml",
+            ".gitleaks.toml",
+            ".gitignore",
+            ".gitattributes",
+            ".clang-format",
+            ".clang-tidy",
+            "pyproject.toml",
+            "tools/package_source.py",
+            "tests/vendor/smoke.c",
+            "tests/sanitizers/.gitlab-ci.yml",
+            "profiling/architecture.md",
+            "profiling/src/.clang-tidy",
+            "profiling/tests/test.c",
+            "profiling/tests/consumer/go.mod",
+            "vendor/.clang-format",
+            "vendor/maintenance/zstd-in.c",
+            "vendor/extra/helper.py",
+            "untracked-root-file.txt",
+        ]
+        entries = [
+            (name, SOURCE if name.endswith((".c", ".h")) else b"content\n", 0o644)
+            for name in included + excluded
+        ]
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            mock.patch.object(
+                package_source, "git_snapshot", return_value=(COMMIT, make_snapshot(entries))
+            ),
+        ):
+            root = Path(directory)
+            metadata = package_source.package("v0.2.0", root / "out")
+            prefix = "libdd-c-v0.2.0/"
+            with tarfile.open(root / "out" / metadata["archive"]) as archive:
+                members = {member.name for member in archive.getmembers()}
+                expected = {prefix + name for name in included} | {prefix + "source-manifest.json"}
+                self.assertEqual(members, expected)
+                for path in excluded:
+                    self.assertNotIn(prefix + path, members)
+                manifest = json.load(archive.extractfile(prefix + "source-manifest.json"))
+                self.assertEqual(set(manifest["files"]), set(included))
+
+    def test_rejects_snapshot_with_no_release_files(self):
+        data = make_snapshot([(".gitlab-ci.yml", b"stages: []\n", 0o644)])
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            mock.patch.object(package_source, "git_snapshot", return_value=(COMMIT, data)),
+            self.assertRaises(ValueError),
+        ):
+            package_source.package("v0.1.0", Path(directory) / "out")
 
     def test_rejects_invalid_tags_and_existing_output_before_reading_git(self):
         with (

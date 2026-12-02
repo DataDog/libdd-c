@@ -29,6 +29,10 @@ ddc_profiling_library(ddc_profiling)
 add_library(ddc::profiling ALIAS ddc_profiling)
 
 if(DDC_PROFILING_BUILD_TESTS)
+  if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+    message(FATAL_ERROR
+      "DDC_PROFILING_BUILD_TESTS requires profiling/tests, which is not included in source release archives.")
+  endif()
   enable_testing()
   add_executable(ddc_profiling_stack_encoding tests/stack_encoding.c)
   target_include_directories(ddc_profiling_stack_encoding PRIVATE
@@ -101,6 +105,10 @@ if(DDC_PROFILING_BUILD_TESTS)
   set_tests_properties(${ddc_profiling_tests} PROPERTIES TIMEOUT 60)
 endif()
 if(DDC_PROFILING_BUILD_CONSUMER_TESTS)
+  if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/consumer/CMakeLists.txt")
+    message(FATAL_ERROR
+      "DDC_PROFILING_BUILD_CONSUMER_TESTS requires profiling/tests/consumer, which is not included in source release archives.")
+  endif()
   enable_testing()
   add_subdirectory(tests/consumer)
 endif()
