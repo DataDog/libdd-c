@@ -116,6 +116,42 @@ profiling-unit-tests:
     - cmake --build build/profiling-sanitizers -j4
     - ctest --test-dir build/profiling-sanitizers --output-on-failure --no-tests=error --timeout 60
 
+profiling-fuzz-smoke:
+  image: ${CI_IMAGE}
+  needs: []
+  tags: ["arch:amd64"]
+  timeout: 5m
+  script:
+    - >-
+      cmake -S . -B build/profiling-fuzz -DCMAKE_BUILD_TYPE=RelWithDebInfo
+      -DDDC_PROFILING_BUILD_FUZZERS=ON -DDDC_SANITIZERS=address,undefined
+    - cmake --build build/profiling-fuzz -j4
+    - >-
+      python3 profiling/tests/fuzz/generate_corpus.py
+      --output build/profiling-fuzz/seed-corpus
+    - >-
+      mkdir -p build/profiling-fuzz/corpus-normal
+      build/profiling-fuzz/corpus-collisions
+      build/profiling-fuzz/artifacts
+    - >-
+      build/profiling-fuzz/profiling/ddc_profiling_fuzz_api
+      build/profiling-fuzz/corpus-normal build/profiling-fuzz/seed-corpus
+      -artifact_prefix=build/profiling-fuzz/artifacts/normal-
+      -max_total_time=20 -max_len=4096 -rss_limit_mb=2048
+    - >-
+      build/profiling-fuzz/profiling/ddc_profiling_fuzz_api_collisions
+      build/profiling-fuzz/corpus-collisions build/profiling-fuzz/seed-corpus
+      -artifact_prefix=build/profiling-fuzz/artifacts/collisions-
+      -max_total_time=10 -max_len=4096 -rss_limit_mb=2048
+  artifacts:
+    when: always
+    paths:
+      - build/profiling-fuzz/seed-corpus/
+      - build/profiling-fuzz/corpus-normal/
+      - build/profiling-fuzz/corpus-collisions/
+      - build/profiling-fuzz/artifacts/
+    expire_in: 1 week
+
 profiling-consumer:
   image: ${CI_IMAGE}
   needs: []
