@@ -161,10 +161,17 @@ cmake -S . -B /tmp/ddc-fuzz -DCMAKE_C_COMPILER=clang \
   -DCMAKE_BUILD_TYPE=RelWithDebInfo \
   -DDDC_PROFILING_BUILD_FUZZERS=ON -DDDC_SANITIZERS=address,undefined
 cmake --build /tmp/ddc-fuzz -j4
+python3 profiling/tests/fuzz/generate_corpus.py --output /tmp/ddc-fuzz/seed-corpus
 mkdir -p /tmp/ddc-fuzz/corpus
 /tmp/ddc-fuzz/profiling/ddc_profiling_fuzz_api \
-  /tmp/ddc-fuzz/corpus profiling/tests/fuzz/corpus \
+  /tmp/ddc-fuzz/corpus /tmp/ddc-fuzz/seed-corpus \
   -max_total_time=60 -max_len=4096 -rss_limit_mb=2048
+```
+
+To replay a single input or a corpus downloaded from CI artifacts:
+
+```sh
+/tmp/ddc-fuzz/profiling/ddc_profiling_fuzz_api /path/to/corpus_or_input
 ```
 
 When independent `libzstd` (>= 1.4.0 via pkg-config or
