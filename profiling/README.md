@@ -150,5 +150,27 @@ the separate pprof rewrite limitation. Go is not required by ordinary builds.
 For sanitizers, follow the [platform guidance](../tests/sanitizers/README.md).
 On macOS use `-DDDC_SANITIZERS=undefined` in a fresh build directory.
 
+## Fuzzing
+
+Opt-in libFuzzer targets (`ddc_profiling_fuzz_api` and
+`ddc_profiling_fuzz_api_collisions`) require Clang and compose with
+`DDC_SANITIZERS`:
+
+```sh
+cmake -S . -B /tmp/ddc-fuzz -DCMAKE_C_COMPILER=clang \
+  -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+  -DDDC_PROFILING_BUILD_FUZZERS=ON -DDDC_SANITIZERS=address,undefined
+cmake --build /tmp/ddc-fuzz -j4
+mkdir -p /tmp/ddc-fuzz/corpus
+/tmp/ddc-fuzz/profiling/ddc_profiling_fuzz_api \
+  /tmp/ddc-fuzz/corpus profiling/tests/fuzz/corpus \
+  -max_total_time=60 -max_len=4096 -rss_limit_mb=2048
+```
+
+When independent `libzstd` (>= 1.4.0 via pkg-config or
+`DDC_PROFILING_TEST_ZSTD_SOURCE_DIR`) is available, every successful
+`ddc_profile_serialize` output is decompressed and checked for valid pprof
+protobuf wire framing.
+
 See [architecture.md](architecture.md) for design constraints, and the
 [dependency policy](../DEPENDENCIES.md) for third-party notices and maintenance.
